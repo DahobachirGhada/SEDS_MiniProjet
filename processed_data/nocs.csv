@@ -1,0 +1,225 @@
+noc,country,country_long,tag,note,continent,iso3
+AFG,Afghanistan,Afghanistan,afghanistan,P,Asia,AFG
+AHO,Netherlands Antilles,Netherlands Antilles,netherlands-antilles,H,Other,AHO
+AIN,AIN,AIN,ain,P,Other,AIN
+ALB,Albania,Albania,albania,P,Europe,ALB
+ALG,Algeria,Algeria,algeria,P,Africa,DZA
+AND,Andorra,Andorra,andorra,P,Europe,AND
+ANG,Angola,Angola,angola,P,Africa,AGO
+ANT,Antigua and Barbuda,Antigua and Barbuda,antigua-and-barbuda,P,Americas,ATG
+ARG,Argentina,Argentina,argentina,P,Americas,ARG
+ARM,Armenia,Armenia,armenia,P,Europe,ARM
+ARU,Aruba,Aruba,aruba,P,Americas,ABW
+ASA,American Samoa,American Samoa,american-samoa,P,Oceania,ASM
+AUS,Australia,Australia,australia,P,Oceania,AUS
+AUT,Austria,Austria,austria,P,Europe,AUT
+AZE,Azerbaijan,Azerbaijan,azerbaijan,P,Europe,AZE
+BAH,Bahamas,Bahamas,bahamas,P,Americas,BHS
+BAN,Bangladesh,Bangladesh,bangladesh,P,Asia,BGD
+BAR,Barbados,Barbados,barbados,P,Americas,BRB
+BDI,Burundi,Burundi,burundi,P,Africa,BDI
+BEL,Belgium,Belgium,belgium,P,Europe,BEL
+BEN,Benin,Benin,benin,P,Africa,BEN
+BER,Bermuda,Bermuda,bermuda,P,Americas,BMU
+BHU,Bhutan,Bhutan,bhutan,P,Asia,BTN
+BIH,Bosnia & Herzegovina,Bosnia and Herzegovina,bosnia-and-herzegovina,P,Europe,BIH
+BIZ,Belize,Belize,belize,P,Americas,BLZ
+BLR,Belarus,Belarus,belarus,NP,Europe,BLR
+BOC,BOC,BOC,boc,H,Other,BOC
+BOL,Bolivia,Bolivia,bolivia,P,Americas,BOL
+BOT,Botswana,Botswana,botswana,P,Africa,BWA
+BRA,Brazil,Brazil,brazil,P,Americas,BRA
+BRN,Bahrain,Bahrain,bahrain,P,Asia,BHR
+BRU,Brunei Darussalam,Brunei Darussalam,brunei-darussalam,P,Asia,BRN
+BUL,Bulgaria,Bulgaria,bulgaria,P,Europe,BGR
+BUR,Burkina Faso,Burkina Faso,burkina-faso,P,Africa,BFA
+CAF,Centr Afric Rep,Central African Republic,centr-afric-rep,P,Africa,CAF
+CAM,Cambodia,Cambodia,cambodia,P,Asia,KHM
+CAN,Canada,Canada,canada,P,Americas,CAN
+CAY,Cayman Islands,Cayman Islands,cayman-islands,P,Americas,CYM
+CGO,Congo,Congo,congo,P,Africa,COG
+CHA,Chad,Chad,chad,P,Africa,TCD
+CHI,Chile,Chile,chile,P,Americas,CHL
+CHN,China,People's Republic of China,china,P,Asia,CHN
+CIS,CIS,Commonwealth of Independent States,cis,H,Other,CIS
+CIV,Côte d'Ivoire,Côte d'Ivoire,cote-d-ivoire,P,Africa,CIV
+CMR,Cameroon,Cameroon,cameroon,P,Africa,CMR
+COD,DR Congo,Democratic Republic of the Congo,dr-congo,P,Africa,COD
+COK,Cook Islands,Cook Islands,cook-islands,P,Oceania,COK
+COL,Colombia,Colombia,colombia,P,Americas,COL
+COM,Comoros,Comoros,comoros,P,Africa,COM
+COR,Korea,Korea,korea,H,Other,COR
+CPV,Cabo Verde,Cabo Verde,cabo-verde,P,Africa,CPV
+CRC,Costa Rica,Costa Rica,costa-rica,P,Americas,CRI
+CRO,Croatia,Croatia,croatia,P,Europe,HRV
+CUB,Cuba,Cuba,cuba,P,Americas,CUB
+CYP,Cyprus,Cyprus,cyprus,P,Europe,CYP
+CZE,Czechia,Czechia,czechia,P,Europe,CZE
+DEN,Denmark,Denmark,denmark,P,Europe,DNK
+DJI,Djibouti,Djibouti,djibouti,P,Africa,DJI
+DMA,Dominica,Dominica,dominica,P,Americas,DMA
+DOM,Dominican Republic,Dominican Republic,dominican-republic,P,Americas,DOM
+ECU,Ecuador,Ecuador,ecuador,P,Americas,ECU
+EGY,Egypt,Egypt,egypt,P,Africa,EGY
+EOR,EOR,Refugee Olympic Team,eor,P,Other,EOR
+ERI,Eritrea,Eritrea,eritrea,P,Africa,ERI
+ESA,El Salvador,El Salvador,el-salvador,P,Americas,SLV
+ESP,Spain,Spain,spain,P,Europe,ESP
+EST,Estonia,Estonia,estonia,P,Europe,EST
+ETH,Ethiopia,Ethiopia,ethiopia,P,Africa,ETH
+EUN,Unified Team,Unified Team,unified-team,H,Other,EUN
+FIJ,Fiji,Fiji,fiji,P,Oceania,FIJ
+FIN,Finland,Finland,finland,P,Europe,FIN
+FRA,France,France,france,P,Europe,FRA
+FRG,FRG,Federal Republic of Germany,frg,H,Other,FRG
+FSM,Micronesia,Federated States of Micronesia,micronesia,P,Oceania,FSM
+GAB,Gabon,Gabon,gabon,P,Africa,GAB
+GAM,Gambia,Gambia,gambia,P,Africa,GMB
+GBR,Great Britain,Great Britain,great-britain,P,Europe,GBR
+GBS,Guinea-Bissau,Guinea-Bissau,guinea-bissau,P,Africa,GBS
+GDR,German Dem. Republic,German Democratic Republic,german-dem--republic,H,Other,GDR
+GEO,Georgia,Georgia,georgia,P,Europe,GEO
+GEQ,Equatorial Guinea,Equatorial Guinea,equatorial-guinea,P,Africa,GNQ
+GER,Germany,Germany,germany,P,Europe,DEU
+GHA,Ghana,Ghana,ghana,P,Africa,GHA
+GRE,Greece,Greece,greece,P,Europe,GRC
+GRN,Grenada,Grenada,grenada,P,Americas,GRD
+GUA,Guatemala,Guatemala,guatemala,P,Americas,GTM
+GUI,Guinea,Guinea,guinea,P,Africa,GIN
+GUM,Guam,Guam,guam,P,Oceania,GUM
+GUY,Guyana,Guyana,guyana,P,Americas,GUY
+HAI,Haiti,Haiti,haiti,P,Americas,HTI
+HKG,"Hong Kong, China","Hong Kong, China",hong-kong--china,P,Asia,HKG
+HON,Honduras,Honduras,honduras,P,Americas,HND
+HUN,Hungary,Hungary,hungary,P,Europe,HUN
+INA,Indonesia,Indonesia,indonesia,P,Asia,IDN
+IND,India,India,india,P,Asia,IND
+IOA,IOA,Independent Olympic Athletes,ioa,NP,Other,IOA
+IOP,IOP,Independent Olympic Participants,iop,H,Other,IOP
+IRI,IR Iran,Islamic Republic of Iran,ir-iran,P,Asia,IRN
+IRL,Ireland,Ireland,ireland,P,Europe,IRL
+IRQ,Iraq,Iraq,iraq,P,Asia,IRQ
+ISL,Iceland,Iceland,iceland,P,Europe,ISL
+ISR,Israel,Israel,israel,P,Asia,ISR
+ISV,"Virgin Islands, US","Virgin Islands, US",virgin-islands--us,P,Americas,VIR
+ITA,Italy,Italy,italy,P,Europe,ITA
+IVB,"Virgin Islands, B","Virgin Islands, British",virgin-islands--b,P,Americas,VGB
+JAM,Jamaica,Jamaica,jamaica,P,Americas,JAM
+JOR,Jordan,Jordan,jordan,P,Asia,JOR
+JPN,Japan,Japan,japan,P,Asia,JPN
+KAZ,Kazakhstan,Kazakhstan,kazakhstan,P,Asia,KAZ
+KEN,Kenya,Kenya,kenya,P,Africa,KEN
+KGZ,Kyrgyzstan,Kyrgyzstan,kyrgyzstan,P,Asia,KGZ
+KIR,Kiribati,Kiribati,kiribati,P,Oceania,KIR
+KOR,Korea,Republic of Korea,korea,P,Asia,KOR
+KOS,Kosovo,Kosovo,kosovo,P,Europe,XKX
+KSA,Saudi Arabia,Saudi Arabia,saudi-arabia,P,Asia,SAU
+KUW,Kuwait,Kuwait,kuwait,P,Asia,KWT
+LAO,Lao PDR,Lao People's Democratic Republic,lao-pdr,P,Asia,LAO
+LAT,Latvia,Latvia,latvia,P,Europe,LVA
+LBA,Libya,Libya,libya,P,Africa,LBY
+LBN,Lebanon,Lebanon,lebanon,P,Asia,LBN
+LBR,Liberia,Liberia,liberia,P,Africa,LBR
+LCA,Saint Lucia,Saint Lucia,saint-lucia,P,Americas,LCA
+LES,Lesotho,Lesotho,lesotho,P,Africa,LSO
+LIE,Liechtenstein,Liechtenstein,liechtenstein,P,Europe,LIE
+LTU,Lithuania,Lithuania,lithuania,P,Europe,LTU
+LUX,Luxembourg,Luxembourg,luxembourg,P,Europe,LUX
+MAD,Madagascar,Madagascar,madagascar,P,Africa,MDG
+MAR,Morocco,Morocco,morocco,P,Africa,MAR
+MAS,Malaysia,Malaysia,malaysia,P,Asia,MYS
+MAW,Malawi,Malawi,malawi,P,Africa,MWI
+MDA,Republic of Moldova,Republic of Moldova,republic-of-moldova,P,Europe,MDA
+MDV,Maldives,Maldives,maldives,P,Asia,MDV
+MEX,Mexico,Mexico,mexico,P,Americas,MEX
+MGL,Mongolia,Mongolia,mongolia,P,Asia,MNG
+MHL,Marshall Islands,Marshall Islands,marshall-islands,P,Oceania,MHL
+MKD,North Macedonia,North Macedonia,north-macedonia,P,Europe,MKD
+MLI,Mali,Mali,mali,P,Africa,MLI
+MLT,Malta,Malta,malta,P,Europe,MLT
+MNE,Montenegro,Montenegro,montenegro,P,Europe,MNE
+MON,Monaco,Monaco,monaco,P,Europe,MCO
+MOZ,Mozambique,Mozambique,mozambique,P,Africa,MOZ
+MRI,Mauritius,Mauritius,mauritius,P,Africa,MUS
+MTN,Mauritania,Mauritania,mauritania,P,Africa,MRT
+MYA,Myanmar,Myanmar,myanmar,P,Asia,MMR
+NAM,Namibia,Namibia,namibia,P,Africa,NAM
+NCA,Nicaragua,Nicaragua,nicaragua,P,Americas,NIC
+NED,Netherlands,Netherlands,netherlands,P,Europe,NLD
+NEP,Nepal,Nepal,nepal,P,Asia,NPL
+NGR,Nigeria,Nigeria,nigeria,P,Africa,NGA
+NIG,Niger,Niger,niger,P,Africa,NER
+NOR,Norway,Norway,norway,P,Europe,NOR
+NRU,Nauru,Nauru,nauru,P,Oceania,NRU
+NZL,New Zealand,New Zealand,new-zealand,P,Oceania,NZL
+OAR,OAR,Olympic Athlete from Russia,oar,H,Other,OAR
+OMA,Oman,Oman,oman,P,Asia,OMN
+PAK,Pakistan,Pakistan,pakistan,P,Asia,PAK
+PAN,Panama,Panama,panama,P,Americas,PAN
+PAR,Paraguay,Paraguay,paraguay,P,Americas,PRY
+PER,Peru,Peru,peru,P,Americas,PER
+PHI,Philippines,Philippines,philippines,P,Asia,PHL
+PLE,Palestine,Palestine,palestine,P,Asia,PSE
+PLW,Palau,Palau,palau,P,Oceania,PLW
+PNG,Papua New Guinea,Papua New Guinea,papua-new-guinea,P,Oceania,PNG
+POL,Poland,Poland,poland,P,Europe,POL
+POR,Portugal,Portugal,portugal,P,Europe,PRT
+PRK,DPR Korea,Democratic People's Republic of Korea,dpr-korea,P,Asia,PRK
+PUR,Puerto Rico,Puerto Rico,puerto-rico,P,Americas,PRI
+QAT,Qatar,Qatar,qatar,P,Asia,QAT
+ROC,ROC,ROC,roc,H,Other,ROC
+ROT,ROT,Refugee Olympic Team,rot,H,Other,ROT
+ROU,Romania,Romania,romania,P,Europe,ROU
+RSA,South Africa,South Africa,south-africa,P,Africa,ZAF
+RUS,Russian Federation,Russian Federation,russian-federation,NP,Europe,RUS
+RWA,Rwanda,Rwanda,rwanda,P,Africa,RWA
+SAM,Samoa,Samoa,samoa,P,Oceania,WSM
+SCG,Serbia & Montenegro,Serbia and Montenegro,serbia-and-montenegro,H,Other,SCG
+SEN,Senegal,Senegal,senegal,P,Africa,SEN
+SEY,Seychelles,Seychelles,seychelles,P,Africa,SYC
+SGP,Singapore,Singapore,singapore,P,Asia,SGP
+SKN,St Kitts and Nevis,Saint Kitts and Nevis,st-kitts-and-nevis,P,Americas,KNA
+SLE,Sierra Leone,Sierra Leone,sierra-leone,P,Africa,SLE
+SLO,Slovenia,Slovenia,slovenia,P,Europe,SVN
+SMR,San Marino,San Marino,san-marino,P,Europe,SMR
+SOL,Solomon Islands,Solomon Islands,solomon-islands,P,Oceania,SLB
+SOM,Somalia,Somalia,somalia,P,Africa,SOM
+SRB,Serbia,Serbia,serbia,P,Europe,SRB
+SRI,Sri Lanka,Sri Lanka,sri-lanka,P,Asia,LKA
+SSD,South Sudan,South Sudan,south-sudan,P,Africa,SSD
+STP,Sao Tome & Principe,Sao Tome and Principe,sao-tome-and-principe,P,Africa,STP
+SUD,Sudan,Sudan,sudan,P,Africa,SDN
+SUI,Switzerland,Switzerland,switzerland,P,Europe,CHE
+SUR,Suriname,Suriname,suriname,P,Americas,SUR
+SVK,Slovakia,Slovakia,slovakia,P,Europe,SVK
+SWE,Sweden,Sweden,sweden,P,Europe,SWE
+SWZ,Eswatini,Eswatini,eswatini,P,Africa,SWZ
+SYR,Syria,Syrian Arab Republic,syria,P,Asia,SYR
+TAN,Tanzania,United Republic of Tanzania,tanzania,P,Africa,TZA
+TCH,Czechoslovakia,Czechoslovakia,czechoslovakia,H,Other,TCH
+TGA,Tonga,Tonga,tonga,P,Oceania,TON
+THA,Thailand,Thailand,thailand,P,Asia,THA
+TJK,Tajikistan,Tajikistan,tajikistan,P,Asia,TJK
+TKM,Turkmenistan,Turkmenistan,turkmenistan,P,Asia,TKM
+TLS,Timor-Leste,Democratic Republic of Timor-Leste,timor-leste,P,Asia,TLS
+TOG,Togo,Togo,togo,P,Africa,TGO
+TPE,Chinese Taipei,Chinese Taipei,chinese-taipei,P,Asia,TWN
+TTO,Trinidad and Tobago,Trinidad and Tobago,trinidad-and-tobago,P,Americas,TTO
+TUN,Tunisia,Tunisia,tunisia,P,Africa,TUN
+TUR,Türkiye,Türkiye,turkiye,P,Europe,TUR
+TUV,Tuvalu,Tuvalu,tuvalu,P,Oceania,TUV
+UAE,UA Emirates,United Arab Emirates,ua-emirates,P,Asia,ARE
+UGA,Uganda,Uganda,uganda,P,Africa,UGA
+UKR,Ukraine,Ukraine,ukraine,P,Europe,UKR
+URS,USSR,USSR,ussr,H,Other,URS
+URU,Uruguay,Uruguay,uruguay,P,Americas,URY
+USA,United States,United States of America,united-states,P,Americas,USA
+UZB,Uzbekistan,Uzbekistan,uzbekistan,P,Asia,UZB
+VAN,Vanuatu,Vanuatu,vanuatu,P,Oceania,VUT
+VEN,Venezuela,Venezuela,venezuela,P,Americas,VEN
+VIE,Vietnam,Vietnam,vietnam,P,Asia,VNM
+VIN,StVincent&Grenadines,St Vincent and the Grenadines,stvincentandgrenadines,P,Americas,VCT
+YEM,Yemen,Yemen,yemen,P,Asia,YEM
+YUG,Yugoslavia,The Federal Republic of Yugoslavia,yugoslavia,H,Other,YUG
+ZAM,Zambia,Zambia,zambia,P,Africa,ZMB
+ZIM,Zimbabwe,Zimbabwe,zimbabwe,P,Africa,ZIM

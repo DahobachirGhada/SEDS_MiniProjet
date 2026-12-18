@@ -1,1 +1,140 @@
-# SEDS_MiniProjet
+# Paris 2024 Olympics: Data Pipeline & Analytics Functions
+
+**Owner:** Member 1 (data and analytics)
+**Scope:** `src/data.py`, `src/features.py`, `src/analytics/overview.py`, `src/analytics/geo.py`, `tests/`
+
+This part of the project turns the raw Kaggle files into clean, consistent tables and ready-made Plotly figures. The Gradio app (`app.py`) and the ML model build on top of it.
+
+Dataset: [Paris 2024 Olympic Summer Games](https://www.kaggle.com/datasets/piterfm/paris-2024-olympic-summer-games) by Petro Ivanyuk (Kaggle), licensed CC BY-NC-SA 4.0.
+
+---
+
+## What
+
+| Module | What it provides |
+|---|---|
+| `src/data.py` | `load_data()` returns 7 cleaned DataFrames. Also `apply_filters()`, `filter_options()` and `validate()`. Running it as a script saves the tables to `processed_data/`. |
+| `src/features.py` | `build_ml_table()` returns one row per athlete (target + features) for the "medal-winning DNA per sport" model. Also `sport_summary()` and `sports_with_height()`. |
+| `src/analytics/overview.py` | Tab 1: `kpis`, `medal_donut`, `top10_countries` |
+| `src/analytics/geo.py` | Tab 2: `medal_choropleth`, `medal_sunburst`, `compare_countries` |
+| `tests/test_data.py` | Checks against the official medal table and structural checks |
+| `Paris_2024_Olympics_Analysis.ipynb` | Runs the pipeline and explores the outputs (tables and charts) |
+
+## Why
+
+- **One shared data contract.** Every team member loads data through `load_data()` and gets the same DataFrame and column names, so no tab re-cleans the data in its own way.
+- **Filters that work everywhere.** All tables use the same `noc`, `sport` and `medal_type` columns, so one `apply_filters()` serves every tab.
+- **The raw data is messy:** stringified lists, zero heights and weights, mixed time zones, IOC vs ISO country codes, and missing venue coordinates would otherwise break charts or distort them silently.
+- **Honest features for the model.** The feature table avoids leakage and misleading raw values (details below).
+
+## Purpose
+
+- Give the app clean, filterable data and figure functions that contain no Gradio code.
+- Give the ML tab a reproducible feature table, so the model can be trained, tracked in W&B and explained with SHAP per sport.
+- Catch data problems early: `validate()`, `sport_summary()` and the tests fail loudly when something breaks.
+
+---
+
+## Setup and run
+
+```bash
+pip install -r requirements.txt
+python download_dataset.py     # downloads the Kaggle CSVs into data/  (data/ is gitignored)
+python -m src.data             # cleans the tables, prints validate(), saves processed_data/*.csv
+python -m src.features         # builds processed_data/features.csv and prints sport_summary()
+pytest                         # runs the checks
+```
+
+Run everything from the project root. Set `OLYMPICS_DATA_DIR` if the raw CSVs live elsewhere.
+
+## Project layout
+
+```
+data/                  raw Kaggle CSVs          (gitignored, created by download_dataset.py)
+processed_data/        cleaned tables + features.csv
+src/
+  data.py
+  features.py
+  analytics/
+    overview.py
+    geo.py
+tests/test_data.py
+Paris_2024_Olympics_Analysis.ipynb
+download_dataset.py
+requirements.txt
+```
+
+---
+
+## API
+
+### Data contract (`src/data.py`)
+
+```python
+from src.data import load_data, apply_filters, filter_options
+
+d = load_data()        # dict: athletes, medals, medallists, events, schedules, venues, nocs
+```
+
+Standard columns used across the tables:
+
+| Column | Meaning |
+|---|---|
+| `noc` | IOC country code (renamed from `country_code`) |
+| `sport` | Sport / discipline (renamed from `discipline`) |
+| `medal_type` | Gold / Silver / Bronze (ordered category), in `medals` and `medallists` |
+| `continent` | Derived from `noc` (AIN and EOR go to "Other") |
+| `iso3` | ISO-3 country code, needed for `px.choropleth` (IOC and ISO codes differ) |
+
+- `apply_filters(df, nocs=None, sports=None, medal_types=None)`: an empty or `None` filter means no filtering. Filters are ignored on tables that lack the column (for example the medal filter on `athletes`).
+- `filter_options(d)`: choices for the global filter bar (`nocs`, `sports`, `medal_types`).
+- Athlete cleaning: only rows with function "Athlete", duplicates removed, `age` on opening day (2024-07-26), height and weight outside plausible ranges set to NaN, and `sport` = first listed discipline.
+- Schedules are converted to Paris local time. Venue coordinates come from the CSV, and only the gaps are filled from `VENUE_COORDS` (approximate map coordinates, not surveyed points).
+
+### Analytics functions (`src/analytics/`)
+
+All functions take `(d, nocs=None, sports=None, medal_types=None)`, use `apply_filters`, and return a number or a Plotly figure. An empty result returns a figure titled "No data for these filters".
+
+| Function | Returns |
+|---|---|
+| `kpis(d, ...)` | dict: `athletes`, `countries`, `sports`, `medals`, `events` |
+| `medal_donut(d, ...)` | Gold/Silver/Bronze donut |
+| `top10_countries(d, ...)` | Top 10 countries by total medals |
+| `medal_choropleth(d, ...)` | World map of medals per country |
+| `medal_sunburst(d, ...)` | Continent -> country -> sport medal counts |
+| `compare_countries(d, ...)` | Grouped Gold/Silver/Bronze bars (selected NOCs, or the top 10) |
+
+**Counting rule:** medals are always counted from the `medals` table (one row per medal). Use `medallists` only for athlete-level analysis, because team events produce one row per athlete.
+
+### ML feature table (`src/features.py`)
+
+```python
+from src.data import load_data
+from src.features import build_ml_table, sport_summary, FEATURES, TARGET, GROUP, sports_with_height
+
+df = build_ml_table(load_data())
+```
+
+- **Target:** `is_medallist` (the athlete won any medal, team events included).
+- **Features:** `age`, `height`, `age_z`, `height_z`, `n_events`, `delegation_size`, `delegation_sport_size`, `height_missing`, `age_missing`, `sport`, `gender`, `continent`.
+- **`*_z` features** are computed within sport and gender (NaN if the group has fewer than 8 athletes), so the model sees "taller than peers in this sport" instead of raw height.
+- **`height_z` is only set for sports with at least 80% height coverage.** `sports_with_height(df)` lists them.
+- **Grouping:** use `GROUP` (`noc`) in `GroupKFold`, because teammates share the same label.
+- **Leakage rules:** no country medal totals as features (they include the athlete's own medal). Scaling and encoding belong in the training pipeline, fitted on the training folds only.
+
+---
+
+## Verified results (real data)
+
+- 10,924 athletes, 206 NOCs, 45 sports, 329 events, 1,044 medal records (329 Gold, 330 Silver, 385 Bronze).
+- Top 10 countries match the official table: USA 126, CHN 91, GBR 65, FRA 64, AUS 53, JPN 45, ITA 40, NED 34, GER 33, KOR 32.
+- Medallist rate: 18.6%.
+- All venues have coordinates after cleaning.
+
+## Known data limitations
+
+- **Weight is unusable** (recorded for about 2.9% of athletes), so weight and BMI are not features.
+- **Height is recorded for about 45.7% of athletes** and is available only in some sports (roughly 98-100% in Athletics, Football, Handball, Rugby Sevens, Volleyball, Basketball and Water Polo; about 0% in Swimming, Rowing, Hockey, Shooting, Sailing, Wrestling and Fencing). Age is available for everyone, so the model's "DNA" relies on age everywhere and on height only in the covered sports.
+- Medallist rates differ by sport mainly because of how many medals each event awards (team and combat sports are about 22-32%, Athletics about 10%), so interpret per-sport results with that in mind.
+- The model shows what **distinguishes medallists from other participants**. It does not show what **causes** success.
+- Venue coordinates added from `VENUE_COORDS` are approximate.

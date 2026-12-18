@@ -1,0 +1,9 @@
+numpy
+pandas
+matplotlib
+ipykernel
+plotly
+gradio
+scikit-learn
+shap
+pytest<9
