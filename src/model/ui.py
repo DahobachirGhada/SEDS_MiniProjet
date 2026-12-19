@@ -100,8 +100,8 @@ def build_ai_tab() -> None:
             chart = gr.Plot(show_label=False)
             gr.Markdown("Is this prediction useful?")
             with gr.Row():
-                up = gr.Button("👍 Yes")
-                down = gr.Button("👎 No")
+                up = gr.Button("Yes")
+                down = gr.Button("No")
             message = gr.Markdown()
             gr.Markdown("*Inputs, predictions and feedback are recorded to monitor the model.*")
 
