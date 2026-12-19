@@ -138,3 +138,58 @@ df = build_ml_table(load_data())
 - Medallist rates differ by sport mainly because of how many medals each event awards (team and combat sports are about 22-32%, Athletics about 10%), so interpret per-sport results with that in mind.
 - The model shows what **distinguishes medallists from other participants**. It does not show what **causes** success.
 - Venue coordinates added from `VENUE_COORDS` are approximate.
+
+---
+
+## App (Member 2): How to run
+
+```bash
+pip install -r requirements.txt
+python app.py                  # opens http://127.0.0.1:7860
+```
+
+- The app first tries `load_data()` (raw Kaggle CSVs in `data/`). If they are missing it reads the cleaned tables in `processed_data/`, so no Kaggle download is needed to run the app.
+- `app.py` holds only the Gradio layout and wiring. Figures live in `src/analytics/` (`overview.py`, `geo.py` by Member 1, `athletes.py`, `schedule.py` by Member 2).
+- The global filter bar (Country, Sport, Medal type) refreshes every dashboard tab. An empty filter means "all".
+  - Athletes tab: a medal filter keeps only athletes who won one of the selected medals.
+  - Competition Arena: the country filter does not apply (the schedule has no country); a medal filter keeps only medal sessions.
+- `plotly` is pinned below 7 because the venue map uses `px.scatter_mapbox`, which Plotly 7 removed.
+
+### AI Predictor (model by Member 3, `src/model/`)
+
+The tab embeds Member 3's `build_ai_tab()` (`src/model/ui.py`) unchanged. `app.py` loads
+`models/medal_model.joblib` once at startup; if it is missing, the dashboard still runs and the
+AI tab shows an error message instead. Below the prediction, Member 2 adds a **Sport DNA** chart:
+the mean absolute SHAP value of each feature over that sport's Paris 2024 athletes.
+
+```python
+from src.model.predict import predict
+predict(input_dict) -> {"label": str, "confidence": float, "explanation": [{"feature": str, "contribution": float}]}
+#   input_dict keys: age, gender ("Female"/"Male"), sport, country (NOC code), n_events, height (optional)
+#   label: "Medal contender" if confidence >= 0.18 (the model's threshold), else "Outside chance"
+#   explanation: exact XGBoost SHAP values, biggest first; contribution > 0 pushes toward a medal
+#   raises ValueError for a missing input or an unknown sport / country
+```
+
+**W&B monitoring:** every prediction and feedback goes to `logs/predictions.jsonl`. They are also
+sent to W&B only when `WANDB_MONITORING=1` is set (after `wandb login`) or `WANDB_API_KEY` is set.
+Locally (PowerShell): `$env:WANDB_MONITORING = "1"; python app.py`.
+
+## Deployment (Hugging Face Spaces)
+
+1. Create a new Space (SDK: Gradio, hardware: CPU basic) and add the team members as collaborators.
+2. The Space needs this YAML block at the very top of its `README.md`:
+
+   ```yaml
+   ---
+   title: Paris 2024 Olympics Dashboard
+   sdk: gradio
+   app_file: app.py
+   pinned: false
+   ---
+   ```
+3. Push the repo (including `processed_data/`) to the Space git remote:
+   `git remote add space https://huggingface.co/spaces/<user>/<space>` then `git push space main`.
+4. In the Space settings, add `WANDB_API_KEY` as a secret, and `WANDB_BASE_URL=https://api.forge.coreweave.com`
+   as a variable (the team's W&B server), so the AI tab's predictions and feedback reach W&B.
+5. Redeploy (push again) after each merge from the other members.
