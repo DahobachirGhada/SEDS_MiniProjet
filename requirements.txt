@@ -4,6 +4,9 @@ matplotlib
 ipykernel
 plotly
 gradio
-scikit-learn
+scikit-learn==1.9.1
+xgboost
+joblib
+wandb
 shap
 pytest<9
