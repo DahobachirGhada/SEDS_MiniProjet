@@ -9,6 +9,7 @@ The global filter bar (NOC, Sport, Medal type) refreshes every dashboard tab.
 """
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 
 import gradio as gr
@@ -286,4 +287,9 @@ with gr.Blocks(title="Paris 2024 Olympics Dashboard") as demo:
 
 
 if __name__ == "__main__":
-    demo.launch(theme=gr.themes.Soft(primary_hue="amber", secondary_hue="blue"), css=CSS)
+    # Hosts such as Render set PORT and need the app to listen on all interfaces.
+    # Locally PORT is not set, so the app stays on http://127.0.0.1:7860.
+    port = os.environ.get("PORT")
+    demo.launch(server_name="0.0.0.0" if port else None,
+                server_port=int(port) if port else None,
+                theme=gr.themes.Soft(primary_hue="amber", secondary_hue="blue"), css=CSS)

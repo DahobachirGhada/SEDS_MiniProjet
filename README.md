@@ -1,3 +1,12 @@
+---
+title: Paris 2024 Olympics Dashboard
+sdk: gradio
+sdk_version: 6.33.0
+python_version: "3.11"
+app_file: app.py
+pinned: false
+---
+
 # Paris 2024 Olympics: Data Pipeline & Analytics Functions
 
 **Owner:** Member 1 (data and analytics)
@@ -175,21 +184,21 @@ predict(input_dict) -> {"label": str, "confidence": float, "explanation": [{"fea
 sent to W&B only when `WANDB_MONITORING=1` is set (after `wandb login`) or `WANDB_API_KEY` is set.
 Locally (PowerShell): `$env:WANDB_MONITORING = "1"; python app.py`.
 
-## Deployment (Hugging Face Spaces)
+## Deployment (Render, free plan)
 
-1. Create a new Space (SDK: Gradio, hardware: CPU basic) and add the team members as collaborators.
-2. The Space needs this YAML block at the very top of its `README.md`:
+Hugging Face Spaces was the first plan, but our account has no free CPU quota. The YAML block at the
+top of this README is kept for a later Hugging Face Space.
 
-   ```yaml
-   ---
-   title: Paris 2024 Olympics Dashboard
-   sdk: gradio
-   app_file: app.py
-   pinned: false
-   ---
-   ```
-3. Push the repo (including `processed_data/`) to the Space git remote:
-   `git remote add space https://huggingface.co/spaces/<user>/<space>` then `git push space main`.
-4. In the Space settings, add `WANDB_API_KEY` as a secret, and `WANDB_BASE_URL=https://api.forge.coreweave.com`
-   as a variable (the team's W&B server), so the AI tab's predictions and feedback reach W&B.
-5. Redeploy (push again) after each merge from the other members.
+1. Push the repo (including `processed_data/` and `models/medal_model.joblib`) to GitHub.
+2. On render.com: **New > Web Service**, connect the GitHub repo, then set:
+   - Runtime: Python 3. Build command: `pip install -r requirements.txt`. Start command: `python app.py`.
+   - Instance type: Free.
+   - Environment variable `PYTHON_VERSION` = `3.11.9`.
+3. `app.py` listens on Render's `PORT` automatically (locally it stays on http://127.0.0.1:7860).
+4. W&B monitoring: add the environment variables `WANDB_API_KEY` (the key, never committed),
+   `WANDB_BASE_URL` = `https://api.forge.coreweave.com` (the team's W&B server) and, if needed,
+   `WANDB_ENTITY` (the team name in the W&B project URL).
+5. Render redeploys automatically after each push to `main`.
+
+Limits of the free plan: 512 MB of memory (the app uses about 450-570 MB, so it can run out of
+memory) and the service sleeps after 15 minutes without visitors (about 1 minute to wake up).
