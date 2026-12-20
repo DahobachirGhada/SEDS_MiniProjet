@@ -93,7 +93,8 @@ def build_ai_tab() -> None:
             gender = gr.Radio(["Female", "Male"], value="Female", label="Gender")
             age = gr.Slider(12, 65, value=25, step=1, label="Age")
             height = gr.Slider(140, 222, value=170, step=1, label="Height (cm)")
-            n_events = gr.Slider(1, 9, value=1, step=1, label="Number of events")
+            with gr.Accordion("More options", open=False):
+                n_events = gr.Slider(1, 9, value=1, step=1, label="Number of events")
             button = gr.Button("Predict", variant="primary")
         with gr.Column(scale=3):
             summary = gr.Markdown("Choose an athlete's details, then press **Predict**.")

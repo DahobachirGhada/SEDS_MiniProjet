@@ -262,12 +262,15 @@ with gr.Blocks(title="Paris 2024 Olympics Dashboard") as demo:
                 gr.Markdown(f"### ⚠️ {MODEL_ERROR}")
             else:
                 build_ai_tab()  # Member 3's tab: inputs, prediction, SHAP chart, feedback
-                gr.Markdown("## Sport DNA\nWhich features the model relies on most for a sport, "
-                            "averaged over that sport's Paris 2024 athletes.")
-                dna_sport = gr.Dropdown(SPORTS_ML, value="Boxing", label="Sport")
-                dna_plot = gr.Plot(show_label=False)
+                # Collapsed like the "More options" inputs; drawn only when opened.
+                with gr.Accordion("Sport DNA: what the model relies on per sport",
+                                  open=False) as dna_box:
+                    gr.Markdown("Which features the model relies on most for a sport, "
+                                "averaged over that sport's Paris 2024 athletes.")
+                    dna_sport = gr.Dropdown(SPORTS_ML, value="Boxing", label="Sport")
+                    dna_plot = gr.Plot(show_label=False)
                 dna_sport.change(dna_fig, dna_sport, dna_plot)
-                demo.load(dna_fig, dna_sport, dna_plot)
+                dna_box.expand(dna_fig, dna_sport, dna_plot)
 
     # ---- wiring --------------------------------------------------------
     filters = [f_noc, f_sport, f_medal]
