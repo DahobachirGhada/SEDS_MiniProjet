@@ -2,15 +2,20 @@
 
 Run from the project root:  python app.py
 
-Tabs: Overview, Global and Continental (Member 1), Athletes, Competition Arena
-(Member 2), AI Predictor (model and prediction UI by Member 3, embedded here,
-plus a "Sport DNA" chart by Member 2).
-The global filter bar (NOC, Sport, Medal type) refreshes every dashboard tab.
+Sections (picked from the left sidebar): Overview, Global and Continental
+(figures by Member 1), Athletes, Competition Arena (Member 2), AI Predictor
+(model and prediction UI by Member 3, embedded here, plus a "Sport DNA" chart by
+Member 2). Each dashboard section has its own filter panel; the AI Predictor has
+only its own inputs.
 """
 from __future__ import annotations
 
+import hashlib
 import os
+import tempfile
 from functools import lru_cache
+from pathlib import Path
+from urllib.parse import quote
 
 import gradio as gr
 import pandas as pd
@@ -26,18 +31,28 @@ from src.model.predict import DISPLAY_NAMES, MODEL_PATH, load_model, reference
 from src.model.ui import build_ai_tab
 
 # --------------------------------------------------------------------------
-# Shared look: one Plotly template for every tab
+# Shared look: one dark Plotly template for every figure
 # --------------------------------------------------------------------------
 MEDAL_COLORS = {"Gold": "#D9A514", "Silver": "#A7A9AC", "Bronze": "#A76532"}
+# Okabe-Ito, a colorblind-safe palette, for everything that is not a medal.
+OKABE_ITO = ["#56B4E9", "#E69F00", "#009E73", "#CC79A7", "#0072B2",
+             "#D55E00", "#F0E442", "#999999"]
+TEXT = "#E5E7EB"
+GRID = "rgba(229, 231, 235, 0.12)"
 pio.templates["paris"] = go.layout.Template(layout=go.Layout(
-    font={"family": "Inter, Segoe UI, sans-serif", "size": 13, "color": "#1F2937"},
+    font={"family": "Inter, Segoe UI, sans-serif", "size": 13, "color": TEXT},
     title={"font": {"size": 17}, "x": 0.01},
-    colorway=["#2F5D8A", "#D9A514", "#C8507A", "#2E8B57", "#A76532", "#6C5CE7",
-              "#00A6A6", "#E07A1F", "#7A869A", "#B83B5E"],
+    colorway=OKABE_ITO,
+    paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+    xaxis={"gridcolor": GRID, "zerolinecolor": GRID},
+    yaxis={"gridcolor": GRID, "zerolinecolor": GRID},
+    geo={"bgcolor": "rgba(0,0,0,0)", "landcolor": "#2B303B", "lakecolor": "#1F2430",
+         "showocean": True, "oceancolor": "#1F2430", "coastlinecolor": "#5B6270",
+         "countrycolor": "#5B6270", "subunitcolor": "#5B6270"},
     margin={"l": 40, "r": 20, "t": 60, "b": 40},
     hoverlabel={"font": {"size": 12}},
 ))
-pio.templates.default = "plotly_white+paris"
+pio.templates.default = "plotly_dark+paris"
 
 
 # --------------------------------------------------------------------------
@@ -78,6 +93,12 @@ D = get_data()
 OPTIONS = data_mod.filter_options(D)
 DAYS = sched.competition_days(D)
 
+# Precomputed once at startup: medal counts per country, sport and continent.
+# The rankings below filter this small table instead of the full medals table.
+MEDAL_COUNTS = (D["medals"]
+                .groupby(["noc", "sport", "continent", "medal_type"], observed=True)
+                .size().rename("medals").reset_index())
+
 
 # --------------------------------------------------------------------------
 # Model: loaded once at startup (load_model() is cached by Member 3)
@@ -104,10 +125,59 @@ SPORTS_ML = sorted(reference()["sport"].dropna().unique())
 
 
 # --------------------------------------------------------------------------
-# Tab update functions (each takes the global filters)
+# Helpers
+# --------------------------------------------------------------------------
+def _key(values) -> tuple:
+    """Gradio gives lists; lru_cache needs hashable tuples."""
+    return tuple(values) if values else ()
+
+
+def _csv(df: pd.DataFrame, name: str) -> str:
+    """Write a table to a temporary CSV for a download button, return its path."""
+    text = df.to_csv(index=False)
+    folder = Path(tempfile.gettempdir()) / "paris2024_downloads"
+    folder.mkdir(exist_ok=True)
+    path = folder / f"{name}_{hashlib.md5(text.encode()).hexdigest()[:10]}.csv"
+    if not path.exists():
+        path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+def _medal_table(nocs: tuple, sports: tuple, medals: tuple) -> pd.DataFrame:
+    """Gold / Silver / Bronze / Total per country under the filters (precomputed counts)."""
+    m = MEDAL_COUNTS
+    if nocs:
+        m = m[m["noc"].isin(nocs)]
+    if sports:
+        m = m[m["sport"].isin(sports)]
+    if medals:
+        m = m[m["medal_type"].isin(medals)]
+    table = (m.pivot_table(index="noc", columns="medal_type", values="medals",
+                           aggfunc="sum", fill_value=0, observed=False)
+             .reindex(columns=data_mod.MEDAL_ORDER, fill_value=0))
+    table.columns = list(table.columns)
+    table["Total"] = table.sum(axis=1)
+    return table[table["Total"] > 0]
+
+
+def _rank(table: pd.DataFrame, rank_by: str) -> pd.DataFrame:
+    if rank_by == "Gold first":  # the official Olympic ranking
+        return table.sort_values(["Gold", "Silver", "Bronze"], ascending=False)
+    return table.sort_values(["Total", "Gold"], ascending=False)
+
+
+def _empty(title: str) -> go.Figure:
+    return go.Figure().update_layout(
+        title=title, xaxis={"visible": False}, yaxis={"visible": False},
+        annotations=[{"text": "No data for these filters", "x": 0.5, "y": 0.5,
+                      "xref": "paper", "yref": "paper", "showarrow": False}])
+
+
+# --------------------------------------------------------------------------
+# Overview
 # --------------------------------------------------------------------------
 def _kpi_html(nocs, sports, medals) -> str:
-    k = overview.kpis(D, nocs, sports, medals)
+    k = overview.kpis(D, list(nocs), list(sports), list(medals))
     tiles = [("Athletes", k["athletes"]), ("Countries", k["countries"]),
              ("Sports", k["sports"]), ("Medals", k["medals"]), ("Medal events", k["events"])]
     return "<div class='kpis'>" + "".join(
@@ -115,46 +185,157 @@ def _kpi_html(nocs, sports, medals) -> str:
     ) + "</div>"
 
 
-def update_overview(nocs, sports, medals):
+def top10_fig(table: pd.DataFrame, rank_by: str) -> go.Figure:
+    top = _rank(table, rank_by).head(10)
+    if top.empty:
+        return _empty("Top 10 countries")
+    fig = go.Figure([
+        go.Bar(name=medal, x=top.index, y=top[medal], marker_color=MEDAL_COLORS[medal],
+               hovertemplate="%{x}: %{y} " + medal + "<extra></extra>")
+        for medal in data_mod.MEDAL_ORDER])
+    order = "gold first (official ranking)" if rank_by == "Gold first" else "total medals"
+    fig.update_layout(title=f"Top 10 countries, ranked by {order}", barmode="stack",
+                      xaxis_title="NOC", yaxis_title="Medals", xaxis_tickangle=-45,
+                      legend={"orientation": "h", "y": 1.02, "yanchor": "bottom",
+                              "x": 1, "xanchor": "right", "traceorder": "normal"})
+    return fig
+
+
+@lru_cache(maxsize=256)
+def _overview(nocs: tuple, sports: tuple, medals: tuple, rank_by: str):
+    table = _rank(_medal_table(nocs, sports, medals), rank_by)
+    download = table.reset_index().rename(columns={"noc": "NOC"})
+    download.insert(0, "Rank", range(1, len(download) + 1))
     return (_kpi_html(nocs, sports, medals),
-            overview.medal_donut(D, nocs, sports, medals),
-            overview.top10_countries(D, nocs, sports, medals))
+            overview.medal_donut(D, list(nocs), list(sports), list(medals)),
+            top10_fig(table, rank_by),
+            _csv(download, "medal_table"))
 
 
-def update_geo(nocs, sports, medals):
-    return (geo.medal_choropleth(D, nocs, sports, medals),
-            geo.medal_sunburst(D, nocs, sports, medals),
-            geo.compare_countries(D, nocs, sports, medals))
+def update_overview(nocs, sports, medals, rank_by):
+    return _overview(_key(nocs), _key(sports), _key(medals), rank_by)
+
+
+# --------------------------------------------------------------------------
+# Global and Continental
+# --------------------------------------------------------------------------
+def world_map(nocs, sports, medals) -> go.Figure:
+    fig = geo.medal_choropleth(D, list(nocs), list(sports), list(medals))
+    # Crop Antarctica and drop the margins so the map fills the card's width.
+    fig.update_layout(height=520, margin={"l": 0, "r": 0, "t": 50, "b": 0},
+                      geo={"projection_type": "equirectangular",
+                           "lataxis_range": [-58, 84], "lonaxis_range": [-170, 190]})
+    # Cividis (colorblind-safe): dark for few medals, bright for many, readable on dark.
+    fig.update_traces(colorscale="Cividis", colorbar={"thickness": 14, "len": 0.8},
+                      selector={"type": "choropleth"})
+    return fig
+
+
+def medal_treemap(nocs, sports, medals, top_n: int) -> go.Figure:
+    """Continent > country > sport treemap for the top N countries by total medals.
+
+    Uses Member 1's sunburst hierarchy (same counts), drawn as a treemap, which
+    stays readable with many slices.
+    """
+    table = _medal_table(nocs, sports, medals)
+    if table.empty:
+        return _empty("Medals by continent, country and sport")
+    top = _rank(table, "Total medals").head(int(top_n)).index.tolist()
+    sun = geo.medal_sunburst(D, top, list(sports), list(medals))
+    if not sun.data:
+        return sun
+    t = sun.data[0]
+    fig = go.Figure(go.Treemap(ids=t.ids, labels=t.labels, parents=t.parents, values=t.values,
+                               text=t.text, hovertemplate="%{text}<extra></extra>",
+                               branchvalues="total", textinfo="label+value", maxdepth=3))
+    fig.update_layout(title=f"Medals by continent, country and sport (top {len(top)} countries)",
+                      height=520, margin={"l": 10, "r": 10, "t": 50, "b": 10},
+                      treemapcolorway=OKABE_ITO)
+    return fig
+
+
+@lru_cache(maxsize=256)
+def _global(nocs: tuple, sports: tuple, medals: tuple, top_n: int):
+    return (world_map(nocs, sports, medals),
+            medal_treemap(nocs, sports, medals, top_n),
+            geo.compare_countries(D, list(nocs), list(sports), list(medals)))
+
+
+def update_global(nocs, sports, medals, top_n):
+    return _global(_key(nocs), _key(sports), _key(medals), int(top_n))
+
+
+# --------------------------------------------------------------------------
+# Athletes
+# --------------------------------------------------------------------------
+@lru_cache(maxsize=256)
+def _choices(nocs: tuple, sports: tuple, medals: tuple):
+    return ath.athlete_choices(D, list(nocs), list(sports), list(medals))
+
+
+@lru_cache(maxsize=256)
+def _age(nocs: tuple, sports: tuple, medals: tuple, by: str):
+    return ath.age_distribution(D, list(nocs), list(sports), list(medals), by)
+
+
+@lru_cache(maxsize=256)
+def _gender(nocs: tuple, sports: tuple, medals: tuple, by: str):
+    return ath.gender_distribution(D, list(nocs), list(sports), list(medals), by)
+
+
+@lru_cache(maxsize=256)
+def _top_athletes(nocs: tuple, sports: tuple, medals: tuple):
+    table = ath.top_athletes(D, list(nocs), list(sports), list(medals))
+    shown = table.drop(columns="code")
+    rows = list(zip(table["Athlete"], table["Country"], table["code"]))
+    return shown, rows, _csv(shown, "top_athletes")
 
 
 def update_athletes(nocs, sports, medals, age_by, gender_by, current):
-    choices = ath.athlete_choices(D, nocs, sports, medals)
-    codes = {c for _, c in choices}
-    value = current if current in codes else None
+    key = (_key(nocs), _key(sports), _key(medals))
+    choices = _choices(*key)
+    value = current if current in {c for _, c in choices} else None
+    shown, codes, path = _top_athletes(*key)
     return (gr.update(choices=choices, value=value,
                       label=f"Search an athlete ({len(choices):,} match the filters)"),
             ath.profile_card(D, value),
-            ath.age_distribution(D, nocs, sports, medals, age_by),
-            ath.gender_distribution(D, nocs, sports, medals, gender_by))
+            _age(*key, age_by),
+            _gender(*key, gender_by),
+            shown, codes, path)
 
 
+def pick_from_table(rows, nocs, sports, medals, evt: gr.SelectData):
+    """Clicking a row of the top-athletes table opens that athlete's profile card.
+
+    Matches on the clicked row's values (athlete, country), not its position,
+    so it still works after the table's search box filters the rows.
+    """
+    clicked = list(evt.row_value or [])[:2]
+    code = next((c for name, noc, c in rows if [name, noc] == clicked), None)
+    if code is None:
+        return gr.update(), gr.update()
+    in_search = code in {c for _, c in _choices(_key(nocs), _key(sports), _key(medals))}
+    return (gr.update(value=code) if in_search else gr.update()), ath.profile_card(D, code)
+
+
+# --------------------------------------------------------------------------
+# Competition Arena (no country filter: schedules have no country)
+# --------------------------------------------------------------------------
 def _day_range(start, end):
     if start and end and start > end:
         start, end = end, start
     return start, end
 
 
-def update_arena(nocs, sports, medals, start, end):
+@lru_cache(maxsize=256)
+def _arena(sports: tuple, medals: tuple, start, end, medal_only: bool):
     start, end = _day_range(start, end)
-    return (sched.gantt(D, nocs, sports, medals, start, end),
-            sched.venue_map(D, nocs, sports, medals, start, end))
+    return (sched.gantt(D, list(sports), list(medals), start, end, medal_only),
+            sched.venue_map(D, list(sports), list(medals), start, end, medal_only))
 
 
-def update_all(nocs, sports, medals, age_by, gender_by, current, start, end):
-    return (*update_overview(nocs, sports, medals),
-            *update_geo(nocs, sports, medals),
-            *update_athletes(nocs, sports, medals, age_by, gender_by, current),
-            *update_arena(nocs, sports, medals, start, end))
+def update_arena(sports, medals, start, end, medal_only):
+    return _arena(_key(sports), _key(medals), start, end, bool(medal_only))
 
 
 # --------------------------------------------------------------------------
@@ -197,96 +378,252 @@ def dna_fig(sport: str | None) -> go.Figure:
 
 
 # --------------------------------------------------------------------------
-# Layout
+# Layout: sidebar navigation, one section shown at a time
 # --------------------------------------------------------------------------
+def _svg(body: str) -> str:
+    svg = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' "
+           "stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>"
+           f"{body}</svg>")
+    return f'url("data:image/svg+xml,{quote(svg)}")'
+
+
+ICONS = {  # Lucide icons (ISC licence), drawn with a CSS mask in the text colour
+    "toggle": "<rect width='18' height='18' x='3' y='3' rx='2'/><path d='M9 3v18'/>",
+    "overview": ("<rect width='7' height='7' x='3' y='3' rx='1'/><rect width='7' height='7' x='14' y='3' rx='1'/>"
+                 "<rect width='7' height='7' x='14' y='14' rx='1'/><rect width='7' height='7' x='3' y='14' rx='1'/>"),
+    "global": ("<circle cx='12' cy='12' r='10'/><path d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'/>"
+               "<path d='M2 12h20'/>"),
+    "athletes": ("<path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/>"
+                 "<path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/>"),
+    "arena": ("<path d='M8 2v4'/><path d='M16 2v4'/><rect width='18' height='18' x='3' y='4' rx='2'/>"
+              "<path d='M3 10h18'/>"),
+    "ai": ("<path d='M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 "
+           "9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 "
+           ".964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z'/>"
+           "<path d='M20 3v4'/><path d='M22 5h-4'/>"),
+}
+SECTIONS = {"overview": "Overview", "global": "Global and Continental", "athletes": "Athletes",
+            "arena": "Competition Arena", "ai": "AI Predictor"}
+
+_COLLAPSED = """
+  #sidebar {flex:0 0 64px !important; width:64px !important; min-width:64px !important; max-width:64px}
+  #sidebar .nav-btn {font-size:0 !important; justify-content:center; padding:10px 0; gap:0}
+  #sidebar .brand {display:none}
+"""
 CSS = """
+#shell {flex-wrap:nowrap; align-items:flex-start; gap:20px}
+#sidebar {position:sticky; top:12px; align-self:flex-start; flex:0 0 240px !important; width:240px;
+  min-width:240px !important; max-width:240px; gap:4px; padding:12px 10px; border-radius:14px;
+  background:var(--block-background-fill); border:1px solid var(--border-color-primary);
+  transition:flex-basis .2s, width .2s, min-width .2s, max-width .2s; overflow:hidden}
+#sidebar .brand {font-weight:700; font-size:15px; padding:2px 12px 8px; white-space:nowrap;
+  color:var(--body-text-color)}
+#sidebar .nav-btn {justify-content:flex-start; gap:10px; font-size:14.5px; text-align:left; white-space:nowrap;
+  overflow:hidden; border:none; border-left:3px solid transparent; border-radius:8px; box-shadow:none;
+  background:transparent; color:var(--body-text-color-subdued); font-weight:500; padding:10px 12px;
+  min-height:42px}
+#sidebar .nav-btn:hover {background:var(--background-fill-secondary); color:var(--body-text-color)}
+#sidebar .nav-btn.primary {background:var(--color-accent-soft); color:var(--color-accent);
+  border-left-color:var(--color-accent); font-weight:600}
+#sidebar .nav-btn::before {content:""; flex:0 0 20px; width:20px; height:20px;
+  background-color:currentColor; -webkit-mask:var(--icon) no-repeat center / contain;
+  mask:var(--icon) no-repeat center / contain}
+#nav-toggle {margin-bottom:6px}
+""" + "".join(f"#nav-{k} {{--icon:{_svg(v)}}}\n" for k, v in ICONS.items()) \
+    + _COLLAPSED.replace("#sidebar", "#sidebar.collapsed") \
+    + "@media (max-width: 900px) {" + _COLLAPSED + "}\n" + """
+#main {min-width:0}
+.filter-panel {padding:10px 12px; border-radius:12px; background:var(--block-background-fill);
+  border:1px solid var(--border-color-primary); align-items:flex-end}
+.reset-btn {align-self:flex-end; max-width:110px}
+.loading-banner {padding:12px 16px; border-radius:10px; border:1px solid var(--color-accent);
+  background:var(--color-accent-soft); color:var(--body-text-color)}
 .kpis {display:flex; gap:12px; flex-wrap:wrap}
-.kpi {flex:1; min-width:120px; background:#FFF8E6; border:1px solid #F0D58A; border-radius:12px; padding:14px 16px}
-.kpi .v {font-size:28px; font-weight:700; color:#1F2937}
-.kpi .l {font-size:13px; color:#6B7280}
-.athlete-card {display:flex; gap:20px; align-items:flex-start; padding:18px; border:1px solid #E5E7EB; border-radius:14px; background:#fff}
-.athlete-card.empty {color:#6B7280}
+.kpi {flex:1; min-width:120px; background:var(--block-background-fill); border:1px solid var(--border-color-primary);
+  border-top:3px solid #D9A514; border-radius:12px; padding:14px 16px}
+.kpi .v {font-size:28px; font-weight:700; color:var(--body-text-color)}
+.kpi .l {font-size:13px; color:var(--body-text-color-subdued)}
+.athlete-card {display:flex; gap:20px; align-items:flex-start; padding:18px; border-radius:14px;
+  border:1px solid var(--border-color-primary); background:var(--block-background-fill)}
+.athlete-card.empty {color:var(--body-text-color-subdued)}
 .athlete-card .avatar {width:96px; height:96px; border-radius:50%; color:#fff; font-size:34px; font-weight:700;
   display:flex; align-items:center; justify-content:center; flex-shrink:0}
-.athlete-card .name {font-size:22px; font-weight:700; color:#1F2937}
-.athlete-card .nick {color:#6B7280; font-style:italic; margin-bottom:6px}
-.athlete-card table {border-collapse:collapse; margin-top:8px}
-.athlete-card th {text-align:left; color:#6B7280; font-weight:500; padding:3px 14px 3px 0; vertical-align:top; white-space:nowrap}
-.athlete-card td {padding:3px 0; color:#1F2937}
-.athlete-card .flag {height:16px; margin-right:6px; vertical-align:middle; border:1px solid #E5E7EB}
+.athlete-card .name {font-size:22px; font-weight:700; color:var(--body-text-color)}
+.athlete-card .nick {color:var(--body-text-color-subdued); font-style:italic; margin-bottom:6px}
+.athlete-card table {border-collapse:collapse; margin-top:8px; border:none !important}
+.athlete-card tr {border:none !important; background:none !important}
+.athlete-card th {text-align:left; color:var(--body-text-color-subdued); font-weight:500; padding:3px 14px 3px 0;
+  vertical-align:top; white-space:nowrap; background:none; border:none !important}
+.athlete-card td {padding:3px 0; color:var(--body-text-color); background:none; border:none !important}
+.athlete-card .flag {height:16px; margin-right:6px; vertical-align:middle; border:1px solid var(--border-color-primary)}
+.footer {margin-top:18px; padding-top:12px; border-top:1px solid var(--border-color-primary);
+  color:var(--body-text-color-subdued); font-size:13px}
 """
+# The app is designed for dark mode: switch it on for every visitor.
+FORCE_DARK = "() => { document.body.classList.add('dark'); }"
+TOGGLE_JS = "() => { document.getElementById('sidebar').classList.toggle('collapsed'); }"
+EMPTY_HELP = {"country": "None selected = all countries", "sport": "None selected = all sports",
+              "medal": "None selected = all medal types"}
 
-with gr.Blocks(title="Paris 2024 Olympics Dashboard") as demo:
-    gr.Markdown("# Paris 2024 Olympics Dashboard")
-    with gr.Row(equal_height=True):
-        f_noc = gr.Dropdown(OPTIONS["nocs"], multiselect=True, label="Country (NOC)",
-                            info="Empty = all countries", scale=2)
-        f_sport = gr.Dropdown(OPTIONS["sports"], multiselect=True, label="Sport",
-                              info="Empty = all sports", scale=2)
-        f_medal = gr.CheckboxGroup(OPTIONS["medal_types"], label="Medal type",
-                                   info="Empty = no medal filter", scale=1)
 
-    with gr.Tabs():
-        with gr.Tab("Overview"):
-            kpi_html = gr.HTML()
-            with gr.Row():
-                ov_donut = gr.Plot()
-                ov_top10 = gr.Plot()
+def build_filters(prefix: str, include_country: bool = True, include_sport: bool = True,
+                  include_medal: bool = True, medal_help: str = EMPTY_HELP["medal"]) -> dict:
+    """One section's own filter panel (unique components, prefixed ids) and its Reset button."""
+    f = {}
+    with gr.Row(equal_height=False, elem_classes="filter-panel"):
+        if include_country:
+            f["country"] = gr.Dropdown(OPTIONS["nocs"], multiselect=True, label="Country (NOC)",
+                                       info=EMPTY_HELP["country"], scale=2, elem_id=f"{prefix}_country")
+        if include_sport:
+            f["sport"] = gr.Dropdown(OPTIONS["sports"], multiselect=True, label="Sport",
+                                     info=EMPTY_HELP["sport"], scale=2, elem_id=f"{prefix}_sport")
+        if include_medal:
+            f["medal"] = gr.CheckboxGroup(OPTIONS["medal_types"], label="Medal type", info=medal_help,
+                                          scale=1, elem_id=f"{prefix}_medal")
+        f["reset"] = gr.Button("Reset", size="sm", scale=0, min_width=90,
+                               elem_id=f"{prefix}_reset", elem_classes="reset-btn")
+    f["inputs"] = [f[k] for k in ("country", "sport", "medal") if k in f]
+    return f
 
-        with gr.Tab("Global and Continental"):
-            geo_map = gr.Plot()
-            with gr.Row():
-                geo_sun = gr.Plot()
-                geo_cmp = gr.Plot()
 
-        with gr.Tab("Athletes"):
-            with gr.Row():
-                with gr.Column(scale=2):
-                    ath_pick = gr.Dropdown(choices=[], label="Search an athlete", filterable=True)
-                    ath_card = gr.HTML(ath.profile_card(D, None))
-                with gr.Column(scale=3):
-                    gender_by = gr.Radio(["Sport", "Country"], value="Sport", label="Gender split by")
-                    ath_gender = gr.Plot()
-            age_by = gr.Radio(["Sport", "Gender"], value="Sport", label="Age distribution by")
-            ath_age = gr.Plot()
+with gr.Blocks(title="Paris 2024 Olympics Dashboard", fill_width=True) as demo:
+    with gr.Row(elem_id="shell"):
+        # ---- sidebar ---------------------------------------------------
+        with gr.Column(elem_id="sidebar", scale=0, min_width=64):
+            toggle = gr.Button("Collapse menu", elem_id="nav-toggle", elem_classes="nav-btn")
+            gr.HTML("<div class='brand'>Paris 2024</div>")
+            nav = {key: gr.Button(label, elem_id=f"nav-{key}", elem_classes="nav-btn",
+                                  variant="primary" if key == "overview" else "secondary")
+                   for key, label in SECTIONS.items()}
 
-        with gr.Tab("Competition Arena"):
-            with gr.Row():
-                day_from = gr.Dropdown(DAYS, value=DAYS[0], label="From day")
-                day_to = gr.Dropdown(DAYS, value=DAYS[-1], label="To day")
-            arena_gantt = gr.Plot()
-            arena_map = gr.Plot()
+        # ---- main area -------------------------------------------------
+        with gr.Column(elem_id="main", scale=1):
+            loading = gr.HTML("<div class='loading-banner'>⏳ Loading the dashboard data... "
+                              "On the free hosting plan the very first visit can take up to a minute "
+                              "while the server wakes up.</div>")
+            gr.Markdown("# Paris 2024 Olympics Dashboard")
+            pages = {}
 
-        with gr.Tab("AI Predictor"):
-            if MODEL_ERROR:
-                gr.Markdown(f"### ⚠️ {MODEL_ERROR}")
-            else:
-                build_ai_tab()  # Member 3's tab: inputs, prediction, SHAP chart, feedback
-                # Collapsed like the "More options" inputs; drawn only when opened.
-                with gr.Accordion("Sport DNA: what the model relies on per sport",
-                                  open=False) as dna_box:
-                    gr.Markdown("Which features the model relies on most for a sport, "
-                                "averaged over that sport's Paris 2024 athletes.")
-                    dna_sport = gr.Dropdown(SPORTS_ML, value="Boxing", label="Sport")
-                    dna_plot = gr.Plot(show_label=False)
-                dna_sport.change(dna_fig, dna_sport, dna_plot)
-                dna_box.expand(dna_fig, dna_sport, dna_plot)
+            with gr.Column(visible=True) as pages["overview"]:
+                gr.Markdown("## Overview")
+                ov = build_filters("ov")
+                ov_rank = gr.Radio(["Total medals", "Gold first"], value="Total medals",
+                                   label="Rank by", info="Gold first is the official Olympic ranking")
+                kpi_html = gr.HTML()
+                with gr.Row():
+                    ov_donut = gr.Plot(show_label=False)
+                    ov_top10 = gr.Plot(show_label=False)
+                with gr.Row():
+                    ov_csv = gr.DownloadButton("Download medal table (CSV)", size="sm", scale=0)
 
-    # ---- wiring --------------------------------------------------------
-    filters = [f_noc, f_sport, f_medal]
-    all_in = filters + [age_by, gender_by, ath_pick, day_from, day_to]
-    all_out = [kpi_html, ov_donut, ov_top10, geo_map, geo_sun, geo_cmp,
-               ath_pick, ath_card, ath_age, ath_gender, arena_gantt, arena_map]
-    for f in filters:
-        f.change(update_all, all_in, all_out)
-    demo.load(update_all, all_in, all_out)
+            with gr.Column(visible=False) as pages["global"]:
+                gr.Markdown("## Global and Continental")
+                gc = build_filters("gc")
+                geo_map = gr.Plot(show_label=False)
+                gc_top_n = gr.Slider(5, 50, value=15, step=1, label="Countries in the treemap",
+                                     info="Top countries by total medals")
+                with gr.Row():
+                    geo_tree = gr.Plot(show_label=False)
+                    geo_cmp = gr.Plot(show_label=False)
+
+            with gr.Column(visible=False) as pages["athletes"]:
+                gr.Markdown("## Athletes")
+                at = build_filters("at", medal_help="None selected = all athletes, medallists or not")
+                with gr.Row():
+                    with gr.Column(scale=2):
+                        ath_pick = gr.Dropdown(choices=[], label="Search an athlete", filterable=True)
+                        ath_card = gr.HTML(ath.profile_card(D, None))
+                    with gr.Column(scale=3):
+                        gender_by = gr.Radio(["Sport", "Country"], value="Sport", label="Gender split by")
+                        ath_gender = gr.Plot(show_label=False)
+                gr.Markdown("### Top athletes by medals\nClick a row to open the athlete's profile card. "
+                            "A team medal counts once for each team member.")
+                ath_top = gr.Dataframe(interactive=False, max_height=420, show_search="search")
+                ath_codes = gr.State([])
+                with gr.Row():
+                    ath_csv = gr.DownloadButton("Download top athletes (CSV)", size="sm", scale=0)
+                age_by = gr.Radio(["Sport", "Gender"], value="Sport", label="Age distribution by")
+                ath_age = gr.Plot(show_label=False)
+
+            with gr.Column(visible=False) as pages["arena"]:
+                gr.Markdown("## Competition Arena")
+                ar = build_filters("ar", include_country=False)
+                with gr.Row(elem_classes="filter-panel"):
+                    ar_from = gr.Dropdown(DAYS, value=DAYS[0], label="From day", elem_id="ar_from")
+                    ar_to = gr.Dropdown(DAYS, value=DAYS[-1], label="To day", elem_id="ar_to")
+                    ar_medal_only = gr.Checkbox(False, label="Medal events only", elem_id="ar_medal_only")
+                arena_gantt = gr.Plot(show_label=False)
+                arena_map = gr.Plot(show_label=False)
+
+            with gr.Column(visible=False) as pages["ai"]:
+                gr.Markdown("## AI Predictor")
+                if MODEL_ERROR:
+                    gr.Markdown(f"### ⚠️ {MODEL_ERROR}")
+                else:
+                    build_ai_tab()  # Member 3's tab: inputs, prediction, SHAP chart, feedback
+                    # Collapsed like the "More options" inputs; drawn only when opened.
+                    with gr.Accordion("Sport DNA: what the model relies on per sport",
+                                      open=False) as dna_box:
+                        gr.Markdown("Which features the model relies on most for a sport, "
+                                    "averaged over that sport's Paris 2024 athletes.")
+                        dna_sport = gr.Dropdown(SPORTS_ML, value="Boxing", label="Sport")
+                        dna_plot = gr.Plot(show_label=False)
+                    dna_sport.change(dna_fig, dna_sport, dna_plot)
+                    dna_box.expand(dna_fig, dna_sport, dna_plot)
+
+            gr.HTML(
+                "<div class='footer'><b>About / Data source.</b> Data: "
+                "<a href='https://www.kaggle.com/datasets/piterfm/paris-2024-olympic-summer-games' "
+                "target='_blank'>Paris 2024 Olympic Summer Games</a> by Petro Ivanyuk (Kaggle, "
+                "CC BY-NC-SA 4.0). AI Predictor: an XGBoost model trained on Paris 2024 athletes "
+                "(age, height, sport, gender, continent, delegation size) that estimates the chance "
+                "of winning a medal, explained with SHAP values. "
+                "Each chart's toolbar has a camera icon to download it as PNG.</div>")
+
+    # ---- navigation ------------------------------------------------------
+    def _show(selected: str):
+        return ([gr.update(visible=key == selected) for key in SECTIONS]
+                + [gr.update(variant="primary" if key == selected else "secondary") for key in SECTIONS])
+
+    page_list, nav_list = list(pages.values()), list(nav.values())
+    for key, button in nav.items():
+        button.click(lambda k=key: _show(k), None, page_list + nav_list)
+    toggle.click(None, None, None, js=TOGGLE_JS)
+
+    # ---- each section listens only to its own filters --------------------
+    ov_in, ov_out = ov["inputs"] + [ov_rank], [kpi_html, ov_donut, ov_top10, ov_csv]
+    gc_in, gc_out = gc["inputs"] + [gc_top_n], [geo_map, geo_tree, geo_cmp]
+    at_in = at["inputs"] + [age_by, gender_by, ath_pick]
+    at_out = [ath_pick, ath_card, ath_age, ath_gender, ath_top, ath_codes, ath_csv]
+    ar_in, ar_out = ar["inputs"] + [ar_from, ar_to, ar_medal_only], [arena_gantt, arena_map]
+
+    gr.on([c.input for c in ov_in], update_overview, ov_in, ov_out)
+    gr.on([c.input for c in gc["inputs"]] + [gc_top_n.release], update_global, gc_in, gc_out)
+    gr.on([c.input for c in at["inputs"]], update_athletes, at_in, at_out)
+    gr.on([c.input for c in ar_in], update_arena, ar_in, ar_out)
 
     ath_pick.change(lambda c: ath.profile_card(D, c), ath_pick, ath_card)
-    age_by.change(lambda n, s, m, by: ath.age_distribution(D, n, s, m, by), filters + [age_by], ath_age)
-    gender_by.change(lambda n, s, m, by: ath.gender_distribution(D, n, s, m, by),
-                     filters + [gender_by], ath_gender)
-    for c in (day_from, day_to):
-        c.change(update_arena, filters + [day_from, day_to], [arena_gantt, arena_map])
+    age_by.input(lambda n, s, m, by: _age(_key(n), _key(s), _key(m), by), at["inputs"] + [age_by], ath_age)
+    gender_by.input(lambda n, s, m, by: _gender(_key(n), _key(s), _key(m), by),
+                    at["inputs"] + [gender_by], ath_gender)
+    ath_top.select(pick_from_table, [ath_codes] + at["inputs"], [ath_pick, ath_card])
+
+    # ---- Reset buttons: clear that section's filters, then refresh it -----
+    ov["reset"].click(lambda: ([], [], []), None, ov["inputs"]).then(update_overview, ov_in, ov_out)
+    gc["reset"].click(lambda: ([], [], []), None, gc["inputs"]).then(update_global, gc_in, gc_out)
+    at["reset"].click(lambda: ([], [], []), None, at["inputs"]).then(update_athletes, at_in, at_out)
+    ar["reset"].click(lambda: ([], [], DAYS[0], DAYS[-1], False), None,
+                      ar["inputs"] + [ar_from, ar_to, ar_medal_only]).then(update_arena, ar_in, ar_out)
+
+    # ---- first load: fill every section, then hide the loading banner ----
+    def load_all(*values):
+        i = iter(values)
+        take = lambda n: [next(i) for _ in range(n)]  # noqa: E731
+        return (*update_overview(*take(len(ov_in))), *update_global(*take(len(gc_in))),
+                *update_athletes(*take(len(at_in))), *update_arena(*take(len(ar_in))),
+                gr.update(visible=False))
+
+    demo.load(load_all, ov_in + gc_in + at_in + ar_in, ov_out + gc_out + at_out + ar_out + [loading])
 
 
 if __name__ == "__main__":
@@ -295,4 +632,5 @@ if __name__ == "__main__":
     port = os.environ.get("PORT")
     demo.launch(server_name="0.0.0.0" if port else None,
                 server_port=int(port) if port else None,
-                theme=gr.themes.Soft(primary_hue="amber", secondary_hue="blue"), css=CSS)
+                theme=gr.themes.Soft(primary_hue="amber", secondary_hue="blue"), css=CSS,
+                js=FORCE_DARK)

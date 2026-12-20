@@ -4,11 +4,13 @@ Plotly figures only, no Gradio code.
 
 - gantt(): one bar per sport per day (first session start -> last session end),
   because the 3,887 individual sessions are too many bars to read.
-- venue_map(): px.scatter_mapbox on the free open-street-map style, zoomed on
+- venue_map(): px.scatter_map (MapLibre, no API key) on the free carto-darkmatter
+  style, zoomed on
   Paris, markers sized by number of sessions held at the venue.
 
-Filters: NOC does not apply (schedules have no country). When medal types are
-selected, only medal sessions are kept.
+Filters: Sport, Medal type, day range and a 'medal events only' toggle. There is
+no country filter (schedules have no country). When medal types are selected,
+or the toggle is on, only medal sessions are kept.
 """
 from __future__ import annotations
 
@@ -58,11 +60,12 @@ def competition_days(d: dict) -> list[str]:
 
 
 def filtered_sessions(d: dict, sports=None, medal_types=None,
-                      start_day: str | None = None, end_day: str | None = None) -> pd.DataFrame:
+                      start_day: str | None = None, end_day: str | None = None,
+                      medal_only: bool = False) -> pd.DataFrame:
     s = apply_filters(d["schedules"], None, sports).copy()
     if "status" in s:
         s = s[s["status"].astype(str).str.upper() != "CANCELLED"]
-    if medal_types and "event_medal" in s:
+    if (medal_types or medal_only) and "event_medal" in s:
         s = s[pd.to_numeric(s["event_medal"], errors="coerce").fillna(0) > 0]
     day = s["start_date"].dt.strftime("%Y-%m-%d")
     if start_day:
@@ -73,10 +76,24 @@ def filtered_sessions(d: dict, sports=None, medal_types=None,
     return s
 
 
-def gantt(d: dict, nocs=None, sports=None, medal_types=None,
-          start_day: str | None = None, end_day: str | None = None) -> go.Figure:
-    """Timeline: one bar per sport per day, coloured by sport."""
-    s = filtered_sessions(d, sports, medal_types, start_day, end_day)
+def _medals_per_sport_day(d: dict, sports=None, medal_types=None) -> pd.Series:
+    """Medals awarded per (sport, day), from the medals table."""
+    m = apply_filters(d["medals"], None, sports, medal_types)
+    if m.empty or "medal_date" not in m:
+        return pd.Series(dtype=int)
+    day = pd.to_datetime(m["medal_date"], errors="coerce").dt.date
+    return m.assign(day=day).dropna(subset=["day"]).groupby(["sport", "day"]).size()
+
+
+def gantt(d: dict, sports=None, medal_types=None,
+          start_day: str | None = None, end_day: str | None = None,
+          medal_only: bool = False) -> go.Figure:
+    """Timeline: one bar per sport per day, sports sorted by first competition day.
+
+    Bars are coloured by whether the day has a medal event (with a legend);
+    the hover shows sessions, events, medal events and medals awarded.
+    """
+    s = filtered_sessions(d, sports, medal_types, start_day, end_day, medal_only)
     if s.empty:
         return _empty("Competition timeline")
 
@@ -84,27 +101,40 @@ def gantt(d: dict, nocs=None, sports=None, medal_types=None,
                  medal=pd.to_numeric(s.get("event_medal", 0), errors="coerce").fillna(0) > 0)
     blocks = (s.groupby(["sport", "day"])
               .agg(start=("start_date", "min"), end=("end_date", "max"),
-                   sessions=("event", "size"), medal_sessions=("medal", "sum"),
+                   sessions=("event", "size"), events=("event", "nunique"),
+                   medal_sessions=("medal", "sum"),
                    venues=("venue", lambda v: ", ".join(sorted(v.dropna().astype(str).unique()))))
               .reset_index())
-    order = blocks.groupby("sport")["start"].min().sort_values().index.tolist()
-    fig = px.timeline(blocks, x_start="start", x_end="end", y="sport", color="sport",
-                      category_orders={"sport": order},
-                      hover_data={"sport": False, "sessions": True,
-                                  "medal_sessions": True, "venues": True},
-                      labels={"sport": "", "sessions": "Sessions",
-                              "medal_sessions": "Medal sessions", "venues": "Venue(s)"})
-    fig.update_yaxes(autorange="reversed")
-    fig.update_layout(title="Competition timeline (one bar per sport per day, Paris time)",
-                      showlegend=False, height=max(420, 22 * len(order) + 160),
-                      xaxis_title="")
+    awarded = _medals_per_sport_day(d, sports, medal_types)
+    keys = list(zip(blocks["sport"], blocks["day"]))
+    blocks["medals"] = [int(awarded.get(k, 0)) for k in keys]
+    blocks["kind"] = blocks["medal_sessions"].gt(0).map(
+        {True: "Day with medal events", False: "No medal event"})
+    order = (blocks.groupby("sport")["start"].min().sort_values().index.tolist())
+    fig = px.timeline(blocks, x_start="start", x_end="end", y="sport", color="kind",
+                      category_orders={"sport": order,
+                                       "kind": ["Day with medal events", "No medal event"]},
+                      color_discrete_map={"Day with medal events": MAP_COLOR,
+                                          "No medal event": "#56B4E9"},
+                      custom_data=["day", "sessions", "events", "medal_sessions",
+                                   "medals", "venues"])
+    fig.update_traces(hovertemplate=(
+        "<b>%{y}</b>, %{customdata[0]}<br>Sessions: %{customdata[1]}"
+        "<br>Events: %{customdata[2]}<br>Medal sessions: %{customdata[3]}"
+        "<br>Medals awarded: %{customdata[4]}<br>Venue(s): %{customdata[5]}<extra></extra>"))
+    fig.update_yaxes(title="")  # first category (earliest sport) at the top
+    fig.update_layout(title="Competition timeline (sports sorted by first day, Paris time)",
+                      legend={"title": "", "orientation": "h", "y": 1.02, "yanchor": "bottom",
+                              "x": 1, "xanchor": "right"},
+                      height=max(420, 22 * len(order) + 160), xaxis_title="")
     return fig
 
 
-def venue_map(d: dict, nocs=None, sports=None, medal_types=None,
-              start_day: str | None = None, end_day: str | None = None) -> go.Figure:
+def venue_map(d: dict, sports=None, medal_types=None,
+              start_day: str | None = None, end_day: str | None = None,
+              medal_only: bool = False) -> go.Figure:
     """Paris venues sized by number of sessions under the filters."""
-    s = filtered_sessions(d, sports, medal_types, start_day, end_day)
+    s = filtered_sessions(d, sports, medal_types, start_day, end_day, medal_only)
     v = d["venues"]
     if s.empty or v.empty:
         return _empty("Venues")
@@ -119,7 +149,7 @@ def venue_map(d: dict, nocs=None, sports=None, medal_types=None,
     if m.empty:
         return _empty("Venues")
 
-    fig = px.scatter_mapbox(m, lat="lat", lon="lon", size="sessions", size_max=38,
+    fig = px.scatter_map(m, lat="lat", lon="lon", size="sessions", size_max=38,
                             hover_name="venue",
                             hover_data={"sessions": True, "sports_here": True,
                                         "lat": False, "lon": False},
@@ -127,6 +157,6 @@ def venue_map(d: dict, nocs=None, sports=None, medal_types=None,
                             color_discrete_sequence=[MAP_COLOR],
                             center=PARIS_CENTER, zoom=PARIS_ZOOM, height=560)
     fig.update_traces(marker={"opacity": 0.8})
-    fig.update_layout(mapbox_style="open-street-map", title="Venues (zoom out for venues outside Paris)",
+    fig.update_layout(map_style="carto-darkmatter", title="Venues (zoom out for venues outside Paris)",
                       margin={"l": 0, "r": 0, "t": 50, "b": 0})
     return fig

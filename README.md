@@ -159,10 +159,14 @@ python app.py                  # opens http://127.0.0.1:7860
 
 - The app first tries `load_data()` (raw Kaggle CSVs in `data/`). If they are missing it reads the cleaned tables in `processed_data/`, so no Kaggle download is needed to run the app.
 - `app.py` holds only the Gradio layout and wiring. Figures live in `src/analytics/` (`overview.py`, `geo.py` by Member 1, `athletes.py`, `schedule.py` by Member 2).
-- The global filter bar (Country, Sport, Medal type) refreshes every dashboard tab. An empty filter means "all".
+- Layout: a left sidebar (collapsible to icons, collapsed automatically on narrow screens) shows one section at a time. The app is always shown in dark mode, with dark Plotly figures (Okabe-Ito colorblind-safe palette; gold/silver/bronze only for medals).
+- Each section has its **own** filter panel with a Reset button; changing a filter in one section never changes another. An empty filter means "all".
+  - Overview, Global and Continental, Athletes: Country (NOC), Sport, Medal type.
   - Athletes tab: a medal filter keeps only athletes who won one of the selected medals.
-  - Competition Arena: the country filter does not apply (the schedule has no country); a medal filter keeps only medal sessions.
-- `plotly` is pinned below 7 because the venue map uses `px.scatter_mapbox`, which Plotly 7 removed.
+  - Competition Arena: Sport, Medal type, From/To day and a "Medal events only" toggle (no country filter: the schedule has no country). A medal filter keeps only medal sessions.
+  - AI Predictor: no filter panel, only the predictor's own inputs.
+- Extras: "Rank by" toggle (total medals or gold first), treemap of the top N countries, timeline hover with events and medals awarded, a clickable "Top athletes by medals" table, CSV downloads (medal table, top athletes; charts download as PNG from their toolbar), cached filter combinations, a loading banner and an About / Data source footer.
+- `plotly` is pinned below 7 to keep the Plotly 6 API the figures were written for. The venue map uses `px.scatter_map` (MapLibre, free carto-darkmatter tiles, no API key).
 
 ### AI Predictor (model by Member 3, `src/model/`)
 

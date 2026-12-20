@@ -18,7 +18,8 @@ import plotly.graph_objects as go
 
 from src.data import apply_filters
 
-GENDER_COLORS = {"Female": "#C8507A", "Male": "#2F5D8A", "Unknown": "#9AA0A6"}
+# Okabe-Ito colours (colorblind-safe): reddish purple and blue.
+GENDER_COLORS = {"Female": "#CC79A7", "Male": "#0072B2", "Unknown": "#9AA0A6"}
 TOP_N = 15
 
 try:  # optional: ISO-3 -> ISO-2 for the flag image
@@ -138,6 +139,31 @@ def profile_card(d: dict, code: str | None) -> str:
         f"<div class='info'><div class='name'>{html.escape(str(r.get('name')))}</div>{nick}"
         f"<table>{body}</table></div></div>"
     )
+
+
+def top_athletes(d: dict, nocs=None, sports=None, medal_types=None, n: int = 25) -> pd.DataFrame:
+    """Athletes ranked by medals won (gold first, then silver, bronze), under the filters.
+
+    Counted from `medallists` (one row per athlete per medal, so a team medal counts
+    once for each team member). The `code` column is the athlete code.
+    """
+    med = apply_filters(d["medallists"], nocs, sports, medal_types)
+    col = next((c for c in ("code_athlete", "code") if c in med), None)
+    columns = ["Athlete", "Country", "Sport", "Gold", "Silver", "Bronze", "Total", "code"]
+    if med.empty or col is None:
+        return pd.DataFrame(columns=columns)
+    med = med.assign(code=_code(med[col])).dropna(subset=["code"])
+    counts = (med.groupby(["code", "medal_type"], observed=False).size()
+              .unstack(fill_value=0).reindex(columns=["Gold", "Silver", "Bronze"], fill_value=0))
+    counts["Total"] = counts.sum(axis=1)
+    counts = counts[counts["Total"] > 0]
+    info = (med.groupby("code")
+            .agg(Athlete=("name", "first"), Country=("noc", "first"),
+                 Sport=("sport", lambda x: ", ".join(sorted(x.astype(str).unique())))))
+    table = info.join(counts, how="inner").reset_index()
+    table = table.sort_values(["Gold", "Silver", "Bronze", "Athlete"],
+                              ascending=[False, False, False, True]).head(n)
+    return table[columns].reset_index(drop=True)
 
 
 # --------------------------------------------------------------------------
