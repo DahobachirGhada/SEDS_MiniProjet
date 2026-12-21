@@ -427,9 +427,44 @@ CSS = """
     + _COLLAPSED.replace("#sidebar", "#sidebar.collapsed") \
     + "@media (max-width: 900px) {" + _COLLAPSED + "}\n" + """
 #main {min-width:0}
-.filter-panel {padding:10px 12px; border-radius:12px; background:var(--block-background-fill);
-  border:1px solid var(--border-color-primary); align-items:flex-end}
-.reset-btn {align-self:flex-end; max-width:110px}
+/* ---- compact layout: titles, gaps ---- */
+#main .page {gap:8px}
+#main .app-title h1 {font-size:20px; margin:2px 0 4px}
+#main .section-title h2 {font-size:17px; margin:0}
+#main .section-title, #main .app-title {padding:0}
+/* ---- one collapsible card per section holding a single-line filter bar ---- */
+.filter-acc {padding:6px 10px !important; border-radius:12px !important;
+  background:var(--block-background-fill) !important; border:1px solid var(--border-color-primary) !important}
+.filter-acc > button {padding:2px 0 !important; font-size:12.5px !important;
+  color:var(--body-text-color-subdued) !important}
+.filter-bar {gap:8px !important; align-items:flex-end; flex-wrap:wrap !important; padding:0; margin-top:4px}
+.filter-bar > .block, .filter-bar > fieldset, .filter-bar .form {background:transparent !important;
+  border:none !important; box-shadow:none !important; padding:0 !important; overflow:visible !important}
+.filter-bar .form {gap:8px !important}
+.filter-bar [data-testid="block-info"] {font-size:12px !important; margin-bottom:3px !important;
+  padding:1px 6px !important; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  max-width:100%}
+/* dropdowns about 34px high */
+.filter-bar .wrap-inner {padding:1px 10px !important; min-height:34px; align-items:center}
+.filter-bar .secondary-wrap input {margin:0 !important; min-height:0 !important; height:30px; font-size:13px}
+.filter-bar .wrap-inner .token {padding:1px 6px; font-size:12.5px}
+/* checkbox / radio groups on one line, as wide as their buttons; buttons about 34px high */
+.filter-bar .form {flex-wrap:wrap !important; align-items:flex-end}
+.filter-bar fieldset.block, .filter-bar .flag-box {flex:0 0 auto !important; min-width:0 !important;
+  width:auto !important; overflow:visible !important}
+.filter-bar fieldset .wrap {flex-wrap:nowrap !important; gap:4px !important}
+.filter-bar fieldset .wrap label {padding:5px 9px !important; min-height:34px; font-size:13px;
+  white-space:nowrap}
+.filter-bar .flag-box {align-self:flex-end}
+.filter-bar .flag-box label {min-height:34px; padding:5px 9px !important; font-size:13px; white-space:nowrap}
+.filter-bar .reset-btn {align-self:flex-end; margin-left:auto; max-width:80px; height:34px; min-height:34px; padding:0 10px;
+  font-size:13px; background:var(--button-secondary-background-fill) !important;
+  border:1px solid var(--border-color-primary) !important}
+/* ---- plots: Competition Arena timeline scrolls inside its card ---- */
+.page .dl-btn {min-width:230px; white-space:nowrap}
+.scroll-card {max-height:calc(100vh - 220px); overflow-y:auto; overflow-x:hidden;
+  border-radius:12px}
+.scroll-card > .block {height:auto !important; max-height:none !important; overflow:visible !important}
 .loading-banner {padding:12px 16px; border-radius:10px; border:1px solid var(--color-accent);
   background:var(--color-accent-soft); color:var(--body-text-color)}
 .kpis {display:flex; gap:12px; flex-wrap:wrap}
@@ -453,29 +488,53 @@ CSS = """
 .footer {margin-top:18px; padding-top:12px; border-top:1px solid var(--border-color-primary);
   color:var(--body-text-color-subdued); font-size:13px}
 """
-# The app is designed for dark mode: switch it on for every visitor.
-FORCE_DARK = "() => { document.body.classList.add('dark'); }"
+# The app is designed for dark mode: switch it on for every visitor. Gradio 6 dropdowns
+# have no placeholder option, so the "empty = all" hint is set here (sections mount and
+# unmount when the sidebar switches them, hence the observer).
+FORCE_DARK = """() => {
+  document.body.classList.add('dark');
+  const hints = {_country: 'All countries', _sport: 'All sports'};
+  const apply = () => {
+    for (const [end, text] of Object.entries(hints))
+      document.querySelectorAll(`[id$="${end}"] input:not([placeholder])`)
+        .forEach(i => i.setAttribute('placeholder', text));
+  };
+  apply();
+  new MutationObserver(apply).observe(document.body, {childList: true, subtree: true});
+}"""
 TOGGLE_JS = "() => { document.getElementById('sidebar').classList.toggle('collapsed'); }"
-EMPTY_HELP = {"country": "None selected = all countries", "sport": "None selected = all sports",
-              "medal": "None selected = all medal types"}
+FILTER_HELP = "None selected = all countries / all sports / all medal types"
 
 
 def build_filters(prefix: str, include_country: bool = True, include_sport: bool = True,
-                  include_medal: bool = True, medal_help: str = EMPTY_HELP["medal"]) -> dict:
-    """One section's own filter panel (unique components, prefixed ids) and its Reset button."""
+                  include_medal: bool = True, help_text: str = FILTER_HELP, extra=None,
+                  extra_row: bool = False) -> dict:
+    """One section's own filter bar: a single line in a collapsible "Filters" card.
+
+    Unique components with prefixed ids, so sections never share a filter. `extra`
+    is an optional function that adds more controls to the same line (before
+    Reset), or to a second compact line when extra_row=True; whatever it returns
+    is stored under f["extra"].
+    """
     f = {}
-    with gr.Row(equal_height=False, elem_classes="filter-panel"):
-        if include_country:
-            f["country"] = gr.Dropdown(OPTIONS["nocs"], multiselect=True, label="Country (NOC)",
-                                       info=EMPTY_HELP["country"], scale=2, elem_id=f"{prefix}_country")
-        if include_sport:
-            f["sport"] = gr.Dropdown(OPTIONS["sports"], multiselect=True, label="Sport",
-                                     info=EMPTY_HELP["sport"], scale=2, elem_id=f"{prefix}_sport")
-        if include_medal:
-            f["medal"] = gr.CheckboxGroup(OPTIONS["medal_types"], label="Medal type", info=medal_help,
-                                          scale=1, elem_id=f"{prefix}_medal")
-        f["reset"] = gr.Button("Reset", size="sm", scale=0, min_width=90,
-                               elem_id=f"{prefix}_reset", elem_classes="reset-btn")
+    with gr.Accordion(f"Filters · {help_text}", open=True, elem_classes="filter-acc",
+                      elem_id=f"{prefix}_filters"):
+        with gr.Row(equal_height=False, elem_classes="filter-bar"):
+            if include_country:
+                f["country"] = gr.Dropdown(OPTIONS["nocs"], multiselect=True, label="Country (NOC)",
+                                           scale=3, min_width=180, elem_id=f"{prefix}_country")
+            if include_sport:
+                f["sport"] = gr.Dropdown(OPTIONS["sports"], multiselect=True, label="Sport",
+                                         scale=3, min_width=180, elem_id=f"{prefix}_sport")
+            if include_medal:
+                f["medal"] = gr.CheckboxGroup(OPTIONS["medal_types"], label="Medal type",
+                                              scale=2, min_width=230, elem_id=f"{prefix}_medal")
+            f["extra"] = extra() if extra and not extra_row else None
+            f["reset"] = gr.Button("Reset", size="sm", scale=0, min_width=70,
+                                   elem_id=f"{prefix}_reset", elem_classes="reset-btn")
+        if extra and extra_row:
+            with gr.Row(equal_height=False, elem_classes="filter-bar"):
+                f["extra"] = extra()
     f["inputs"] = [f[k] for k in ("country", "sport", "medal") if k in f]
     return f
 
@@ -495,30 +554,31 @@ with gr.Blocks(title="Paris 2024 Olympics Dashboard", fill_width=True) as demo:
             loading = gr.HTML("<div class='loading-banner'>⏳ Loading the dashboard data... "
                               "On the free hosting plan the very first visit can take up to a minute "
                               "while the server wakes up.</div>")
-            gr.Markdown("# Paris 2024 Olympics Dashboard")
+            gr.Markdown("# Paris 2024 Olympics Dashboard", elem_classes="app-title")
             pages = {}
 
-            with gr.Column(visible=True) as pages["overview"]:
-                gr.Markdown("## Overview")
-                ov = build_filters("ov")
-                ov_rank = gr.Radio(["Total medals", "Gold first"], value="Total medals",
-                                   label="Rank by", info="Gold first is the official Olympic ranking")
+            with gr.Column(visible=True, elem_classes="page") as pages["overview"]:
+                gr.Markdown("## Overview", elem_classes="section-title")
+                ov = build_filters("ov", extra=lambda: gr.Radio(
+                    ["Total medals", "Gold first"], value="Total medals", label="Rank by (gold first = official)",
+                    scale=2, min_width=230, elem_id="ov_rank"))
+                ov_rank = ov["extra"]
                 kpi_html = gr.HTML()
                 with gr.Row():
                     ov_donut = gr.Plot(show_label=False)
                     ov_top10 = gr.Plot(show_label=False)
                 with gr.Row():
-                    ov_csv = gr.DownloadButton("Download medal table (CSV)", size="sm", scale=0)
+                    ov_csv = gr.DownloadButton("Download medal table (CSV)", size="sm", scale=0, elem_classes="dl-btn")
 
-            with gr.Column(visible=False) as pages["global"]:
-                gr.Markdown("## Global and Continental")
-                gc = build_filters("gc")
-                with gr.Row(equal_height=True):
-                    gc_metric = gr.Radio(worldmap.METRICS, value="Total medals", label="Colour countries by",
-                                         scale=3, elem_id="gc_metric")
-                    gc_focus = gr.Dropdown(worldmap.FOCUS, value="Auto", label="Zoom to", scale=1,
-                                           info="Auto = selected countries, else the world",
-                                           elem_id="gc_focus")
+            with gr.Column(visible=False, elem_classes="page") as pages["global"]:
+                gr.Markdown("## Global and Continental", elem_classes="section-title")
+                def _map_controls():
+                    return (gr.Dropdown(worldmap.METRICS, value="Total medals", label="Colour countries by",
+                                        scale=2, min_width=170, elem_id="gc_metric"),
+                            gr.Dropdown(worldmap.FOCUS, value="Auto", label="Zoom to (Auto = selection)",
+                                        scale=2, min_width=140, elem_id="gc_focus"))
+                gc = build_filters("gc", extra=_map_controls)
+                gc_metric, gc_focus = gc["extra"]
                 geo_map = gr.Plot(show_label=False)
                 gr.Markdown("*Scroll to zoom, drag to pan, hover a country for its medals. "
                             "Grey = took part, no medal. Gold outline = countries selected in the filter.*")
@@ -530,37 +590,49 @@ with gr.Blocks(title="Paris 2024 Olympics Dashboard", fill_width=True) as demo:
                 gc_hint = gr.Markdown("*Pick two or more countries in the filter to compare their "
                                       "Gold, Silver and Bronze side by side.*")
 
-            with gr.Column(visible=False) as pages["athletes"]:
-                gr.Markdown("## Athletes")
-                at = build_filters("at", medal_help="None selected = all athletes, medallists or not")
+            with gr.Column(visible=False, elem_classes="page") as pages["athletes"]:
+                gr.Markdown("## Athletes", elem_classes="section-title")
+                def _athlete_controls():
+                    return (gr.Dropdown(choices=[], label="Search an athlete", filterable=True,
+                                        scale=4, min_width=260, elem_id="at_search"),
+                            gr.Radio(["Sport", "Country"], value="Sport", label="Gender split by",
+                                     scale=2, min_width=170, elem_id="at_gender_by"))
+                at = build_filters("at", extra=_athlete_controls, extra_row=True,
+                                   help_text="None selected = all; no medal type = all athletes, "
+                                             "medallists or not")
+                ath_pick, gender_by = at["extra"]
                 with gr.Row():
                     with gr.Column(scale=2):
-                        ath_pick = gr.Dropdown(choices=[], label="Search an athlete", filterable=True)
                         ath_card = gr.HTML(ath.profile_card(D, None))
                     with gr.Column(scale=3):
-                        gender_by = gr.Radio(["Sport", "Country"], value="Sport", label="Gender split by")
                         ath_gender = gr.Plot(show_label=False)
                 gr.Markdown("### Top athletes by medals\nClick a row to open the athlete's profile card. "
                             "A team medal counts once for each team member.")
                 ath_top = gr.Dataframe(interactive=False, max_height=420, show_search="search")
                 ath_codes = gr.State([])
                 with gr.Row():
-                    ath_csv = gr.DownloadButton("Download top athletes (CSV)", size="sm", scale=0)
+                    ath_csv = gr.DownloadButton("Download top athletes (CSV)", size="sm", scale=0, elem_classes="dl-btn")
                 age_by = gr.Radio(["Sport", "Gender"], value="Sport", label="Age distribution by")
                 ath_age = gr.Plot(show_label=False)
 
-            with gr.Column(visible=False) as pages["arena"]:
-                gr.Markdown("## Competition Arena")
-                ar = build_filters("ar", include_country=False)
-                with gr.Row(elem_classes="filter-panel"):
-                    ar_from = gr.Dropdown(DAYS, value=DAYS[0], label="From day", elem_id="ar_from")
-                    ar_to = gr.Dropdown(DAYS, value=DAYS[-1], label="To day", elem_id="ar_to")
-                    ar_medal_only = gr.Checkbox(False, label="Medal events only", elem_id="ar_medal_only")
-                arena_gantt = gr.Plot(show_label=False)
+            with gr.Column(visible=False, elem_classes="page") as pages["arena"]:
+                gr.Markdown("## Competition Arena", elem_classes="section-title")
+                def _day_controls():
+                    return (gr.Dropdown(DAYS, value=DAYS[0], label="From day", scale=1, min_width=150,
+                                        elem_id="ar_from"),
+                            gr.Dropdown(DAYS, value=DAYS[-1], label="To day", scale=1, min_width=150,
+                                        elem_id="ar_to"),
+                            gr.Checkbox(False, label="Medal events only", scale=0, min_width=170,
+                                        elem_id="ar_medal_only", elem_classes="flag-box"))
+                ar = build_filters("ar", include_country=False, extra=_day_controls,
+                                   help_text="None selected = all sports / all medal types")
+                ar_from, ar_to, ar_medal_only = ar["extra"]
+                with gr.Column(elem_classes="scroll-card"):  # many sports: scroll inside the card
+                    arena_gantt = gr.Plot(show_label=False)
                 arena_map = gr.Plot(show_label=False)
 
-            with gr.Column(visible=False) as pages["ai"]:
-                gr.Markdown("## AI Predictor")
+            with gr.Column(visible=False, elem_classes="page") as pages["ai"]:
+                gr.Markdown("## AI Predictor", elem_classes="section-title")
                 if MODEL_ERROR:
                     gr.Markdown(f"### ⚠️ {MODEL_ERROR}")
                 else:

@@ -124,8 +124,11 @@ def gantt(d: dict, sports=None, medal_types=None,
         "<br>Medals awarded: %{customdata[4]}<br>Venue(s): %{customdata[5]}<extra></extra>"))
     fig.update_yaxes(title="")  # first category (earliest sport) at the top
     fig.update_layout(title="Competition timeline (sports sorted by first day, Paris time)",
-                      legend={"title": "", "orientation": "h", "y": 1.02, "yanchor": "bottom",
-                              "x": 1, "xanchor": "right"},
+                      # Legend on its own line under the title (left-aligned), so the two
+                      # never overlap in a narrow window.
+                      legend={"title": "", "orientation": "h", "y": 1.0, "yanchor": "bottom",
+                              "x": 0, "xanchor": "left"},
+                      margin={"t": 90},
                       height=max(420, 22 * len(order) + 160), xaxis_title="")
     return fig
 
