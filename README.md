@@ -188,6 +188,11 @@ predict(input_dict) -> {"label": str, "confidence": float, "explanation": [{"fea
 **W&B monitoring:** every prediction and feedback goes to `logs/predictions.jsonl`. They are also
 sent to W&B only when `WANDB_MONITORING=1` is set (after `wandb login`) or `WANDB_API_KEY` is set.
 Locally (PowerShell): `$env:WANDB_MONITORING = "1"; python app.py`.
+Each Yes/No vote is logged to the W&B table `feedback` with the athlete's inputs, the prediction
+(label, confidence) and the vote (`up`/`down`), plus the running `feedback_up`, `feedback_down` and
+`positive_feedback_rate`. Predictions go to the `predictions` table. The W&B project is
+`WANDB_PROJECT` (default `seds-mini-project`). If W&B is not set up or cannot be reached, the vote is
+still saved locally and the app says so instead of failing.
 
 ## Deployment (Render, free plan)
 

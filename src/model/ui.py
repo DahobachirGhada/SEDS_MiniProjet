@@ -74,8 +74,7 @@ def send_feedback(prediction_id: str, value: str):
     """Save one feedback per prediction."""
     if not prediction_id:
         return "", "Make a new prediction first."
-    log_feedback(prediction_id, value)
-    return "", "Thank you, your feedback was saved."
+    return "", log_feedback(prediction_id, value)
 
 
 def build_ai_tab() -> None:
