@@ -165,6 +165,7 @@ python app.py                  # opens http://127.0.0.1:7860
   - Athletes tab: a medal filter keeps only athletes who won one of the selected medals.
   - Competition Arena: Sport, Medal type, From/To day and a "Medal events only" toggle (no country filter: the schedule has no country). A medal filter keeps only medal sessions.
   - AI Predictor: no filter panel, only the predictor's own inputs.
+- Global and Continental map (`src/analytics/worldmap.py`, GeoPandas): a zoomable, pannable tile map. Colour countries by total, gold, silver, bronze or medals per 100 athletes; zoom to a continent or to the selected countries; hover shows Gold/Silver/Bronze, rank and athletes; grey = took part without a medal. Country shapes are Natural Earth 1:50m (public domain), simplified once into `processed_data/world_countries.geojson` (`python -m src.analytics.worldmap <ne_50m_admin_0_countries.geojson>` rebuilds it). The Gold/Silver/Bronze comparison chart appears only when two or more countries are selected.
 - Extras: "Rank by" toggle (total medals or gold first), treemap of the top N countries, timeline hover with events and medals awarded, a clickable "Top athletes by medals" table, CSV downloads (medal table, top athletes; charts download as PNG from their toolbar), cached filter combinations, a loading banner and an About / Data source footer.
 - `plotly` is pinned below 7 to keep the Plotly 6 API the figures were written for. The venue map uses `px.scatter_map` (MapLibre, free carto-darkmatter tiles, no API key).
 

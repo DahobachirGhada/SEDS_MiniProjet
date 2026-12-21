@@ -27,6 +27,7 @@ from src import data as data_mod
 from src.analytics import athletes as ath
 from src.analytics import geo, overview
 from src.analytics import schedule as sched
+from src.analytics import worldmap
 from src.model.predict import DISPLAY_NAMES, MODEL_PATH, load_model, reference
 from src.model.ui import build_ai_tab
 
@@ -219,18 +220,6 @@ def update_overview(nocs, sports, medals, rank_by):
 # --------------------------------------------------------------------------
 # Global and Continental
 # --------------------------------------------------------------------------
-def world_map(nocs, sports, medals) -> go.Figure:
-    fig = geo.medal_choropleth(D, list(nocs), list(sports), list(medals))
-    # Crop Antarctica and drop the margins so the map fills the card's width.
-    fig.update_layout(height=520, margin={"l": 0, "r": 0, "t": 50, "b": 0},
-                      geo={"projection_type": "equirectangular",
-                           "lataxis_range": [-58, 84], "lonaxis_range": [-170, 190]})
-    # Cividis (colorblind-safe): dark for few medals, bright for many, readable on dark.
-    fig.update_traces(colorscale="Cividis", colorbar={"thickness": 14, "len": 0.8},
-                      selector={"type": "choropleth"})
-    return fig
-
-
 def medal_treemap(nocs, sports, medals, top_n: int) -> go.Figure:
     """Continent > country > sport treemap for the top N countries by total medals.
 
@@ -255,14 +244,19 @@ def medal_treemap(nocs, sports, medals, top_n: int) -> go.Figure:
 
 
 @lru_cache(maxsize=256)
-def _global(nocs: tuple, sports: tuple, medals: tuple, top_n: int):
-    return (world_map(nocs, sports, medals),
+def _global(nocs: tuple, sports: tuple, medals: tuple, top_n: int, metric: str, focus: str):
+    return (worldmap.medal_map(D, list(nocs), list(sports), list(medals), metric, focus),
             medal_treemap(nocs, sports, medals, top_n),
             geo.compare_countries(D, list(nocs), list(sports), list(medals)))
 
 
-def update_global(nocs, sports, medals, top_n):
-    return _global(_key(nocs), _key(sports), _key(medals), int(top_n))
+def update_global(nocs, sports, medals, top_n, metric, focus):
+    """The Gold/Silver/Bronze comparison chart only appears when 2+ countries are picked:
+    without a selection it repeated Overview's top-10 chart and the map's hover."""
+    world, tree, compare = _global(_key(nocs), _key(sports), _key(medals), int(top_n), metric, focus)
+    comparing = len(nocs or []) >= 2
+    return (world, tree, gr.update(value=compare if comparing else None, visible=comparing),
+            gr.update(visible=not comparing))
 
 
 # --------------------------------------------------------------------------
@@ -519,12 +513,22 @@ with gr.Blocks(title="Paris 2024 Olympics Dashboard", fill_width=True) as demo:
             with gr.Column(visible=False) as pages["global"]:
                 gr.Markdown("## Global and Continental")
                 gc = build_filters("gc")
+                with gr.Row(equal_height=True):
+                    gc_metric = gr.Radio(worldmap.METRICS, value="Total medals", label="Colour countries by",
+                                         scale=3, elem_id="gc_metric")
+                    gc_focus = gr.Dropdown(worldmap.FOCUS, value="Auto", label="Zoom to", scale=1,
+                                           info="Auto = selected countries, else the world",
+                                           elem_id="gc_focus")
                 geo_map = gr.Plot(show_label=False)
+                gr.Markdown("*Scroll to zoom, drag to pan, hover a country for its medals. "
+                            "Grey = took part, no medal. Gold outline = countries selected in the filter.*")
                 gc_top_n = gr.Slider(5, 50, value=15, step=1, label="Countries in the treemap",
                                      info="Top countries by total medals")
                 with gr.Row():
                     geo_tree = gr.Plot(show_label=False)
-                    geo_cmp = gr.Plot(show_label=False)
+                    geo_cmp = gr.Plot(show_label=False, visible=False)
+                gc_hint = gr.Markdown("*Pick two or more countries in the filter to compare their "
+                                      "Gold, Silver and Bronze side by side.*")
 
             with gr.Column(visible=False) as pages["athletes"]:
                 gr.Markdown("## Athletes")
@@ -592,13 +596,15 @@ with gr.Blocks(title="Paris 2024 Olympics Dashboard", fill_width=True) as demo:
 
     # ---- each section listens only to its own filters --------------------
     ov_in, ov_out = ov["inputs"] + [ov_rank], [kpi_html, ov_donut, ov_top10, ov_csv]
-    gc_in, gc_out = gc["inputs"] + [gc_top_n], [geo_map, geo_tree, geo_cmp]
+    gc_in = gc["inputs"] + [gc_top_n, gc_metric, gc_focus]
+    gc_out = [geo_map, geo_tree, geo_cmp, gc_hint]
     at_in = at["inputs"] + [age_by, gender_by, ath_pick]
     at_out = [ath_pick, ath_card, ath_age, ath_gender, ath_top, ath_codes, ath_csv]
     ar_in, ar_out = ar["inputs"] + [ar_from, ar_to, ar_medal_only], [arena_gantt, arena_map]
 
     gr.on([c.input for c in ov_in], update_overview, ov_in, ov_out)
-    gr.on([c.input for c in gc["inputs"]] + [gc_top_n.release], update_global, gc_in, gc_out)
+    gr.on([c.input for c in gc["inputs"] + [gc_metric, gc_focus]] + [gc_top_n.release],
+          update_global, gc_in, gc_out)
     gr.on([c.input for c in at["inputs"]], update_athletes, at_in, at_out)
     gr.on([c.input for c in ar_in], update_arena, ar_in, ar_out)
 
@@ -610,7 +616,8 @@ with gr.Blocks(title="Paris 2024 Olympics Dashboard", fill_width=True) as demo:
 
     # ---- Reset buttons: clear that section's filters, then refresh it -----
     ov["reset"].click(lambda: ([], [], []), None, ov["inputs"]).then(update_overview, ov_in, ov_out)
-    gc["reset"].click(lambda: ([], [], []), None, gc["inputs"]).then(update_global, gc_in, gc_out)
+    gc["reset"].click(lambda: ([], [], [], "Auto"), None, gc["inputs"] + [gc_focus]).then(
+        update_global, gc_in, gc_out)
     at["reset"].click(lambda: ([], [], []), None, at["inputs"]).then(update_athletes, at_in, at_out)
     ar["reset"].click(lambda: ([], [], DAYS[0], DAYS[-1], False), None,
                       ar["inputs"] + [ar_from, ar_to, ar_medal_only]).then(update_arena, ar_in, ar_out)

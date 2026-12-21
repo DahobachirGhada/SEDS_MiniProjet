@@ -10,4 +10,5 @@ joblib
 wandb
 shap
 pycountry
+geopandas>=1.0
 pytest<9
